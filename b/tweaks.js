@@ -45,6 +45,7 @@ css.textContent = `
 .tweak .reset{width:100%;height:46px;border:0;border-radius:99px;background:#14161a;color:#fff;font-weight:800}
 @media (max-width:839px) and (min-width:701px){.tweak{left:50%;top:auto;bottom:18px;transform:translateX(-50%)}.tweak form{top:auto;bottom:62px}}
 @media (max-width:700px){.tweak{left:160px;top:12px}.tweak>button{height:48px;padding:0 14px;font-size:14px}.tweak form{left:-146px;top:58px;width:min(300px,calc(100vw - 28px))}}
+@media (max-width:380px){.tweak{left:159px}.tweak>button{padding:0 9px;font-size:13px}.tweak form{left:-145px}}
 `;
 document.head.append(css);
 const box = document.createElement('div'); box.className = 'tweak';

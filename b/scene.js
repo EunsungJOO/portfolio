@@ -50,7 +50,7 @@ async function start() {
   const pins = $$('.pin').map((e) => { const i = e.dataset.of === 'A' ? 0 : 1, g = [A, B][i], q = g.userData.anchors[e.dataset.at].clone(); if (i) q.x *= -1; return { e, i, g, q }; });
   // 좁은 화면: 위쪽 글과 아래쪽 글 사이의 빈자리에 전신이 들어가게 맞춘다
   const gapFit = (w, h, el, over, under, fx) => {
-    const y = el.getBoundingClientRect().top, a = over.getBoundingClientRect().bottom - y + 14, b = under ? under.getBoundingClientRect().top - y - 6 : h - 26, tall = Math.min(Math.max(b - a, 270), w * 1.7);
+    const y = el.getBoundingClientRect().top, a = over.getBoundingClientRect().bottom - y + 14, b = under ? under.getBoundingClientRect().top - y - 16 : h - 26, tall = Math.min(Math.max(b - a, 270), w * 1.7);
     return { at: [0, 0.9, 0], span: 1.86 * h / tall, fx, fy: (b - tall / 2) / h, pitch: 5 };
   };
   const quint = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
