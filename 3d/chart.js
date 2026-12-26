@@ -1,5 +1,5 @@
-// v3와 v4가 함께 쓰는 그래프. 모양(색, 굵기, 글꼴)은 각 페이지의 CSS가 정한다
-import { force, angle, muscle, intent, part, calm } from './rig.js';
+// 보조력 프로파일과 센서 신호 그래프. 모양(색, 굵기, 글꼴)은 페이지의 CSS가 정한다
+import { force, angle, muscle, intent, part, calm } from './signal.js';
 
 /* ---------- 보조력 프로파일 ---------- */
 // box: svg를 담은 상자. 돌려주는 함수 show(g)는 보행 주기 g(%)까지 곡선을 그린다
