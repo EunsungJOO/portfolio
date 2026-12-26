@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eunsung Joo | Wearable Robot · Control</title>
+<meta name="description" content="형상기억합금(SMA) 기반 의복형 웨어러블 로봇 설계와 보행 시 출력 안정화를 위한 제어 알고리즘을 연구합니다.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f7f7f7">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Eunsung Joo | Wearable Robot · Control">
+<meta property="og:description" content="발목과 상지를 보조하는 웨어러블 로봇을 연구합니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%239aab84'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23f7f7f7'/%3E%3C/svg%3E">
+<script>document.documentElement.className='js wait'</script>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="modulepreload" href="../3d/rig.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<style>
+:root{
+  --bg:#f7f7f7; --ink:#343836; --soft:#646966; --card:#fff; --rule:#dcdfdc;
+  --bright:#dde2d6; --ankle:#a8b893; --ankle2:#cfd8c2; --upper:#a3bccf; --upper2:#ccdae5; --heat:#e2431e;
+  --pad:clamp(20px,5.6vw,80px); --r:clamp(28px,4.4vw,64px); --r2:24px;
+  --t1:clamp(32px,4.1vw,60px); --t2:clamp(26px,2.8vw,40px); --t3:clamp(20px,1.7vw,24px); --t4:clamp(16.500px,1.28vw,19px); --t5:16px;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --font:"Wanted Sans Variable","Wanted Sans",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:88px;-webkit-text-size-adjust:100%;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:450 var(--t4)/1.62 var(--font);letter-spacing:-.012em;word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p,ul,ol,dl,dd{margin:0;padding:0}
+ul,ol{list-style:none}
+a{color:inherit;text-decoration:none}
+svg,canvas{display:block}
+:focus-visible{outline:2px solid var(--ink);outline-offset:4px;border-radius:8px}
+.nb{white-space:nowrap}
+.skip{position:fixed;left:16px;top:-80px;z-index:60;padding:12px 20px;border-radius:99px;background:var(--ink);color:#fff}
+.skip:focus{top:14px}
+
+/* 머리글 */
+.top{position:fixed;inset:0 0 auto;z-index:50;background:rgba(247,247,247,.9);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.top .in{display:flex;align-items:center;justify-content:space-between;gap:24px;height:72px;padding:0 calc(var(--pad) * .5 + 8px)}
+.name{font-size:18px;white-space:nowrap}
+.name b{font-weight:750}
+.menu{display:flex;align-items:center;gap:4px}
+.menu a{display:flex;align-items:center;height:44px;padding:0 16px;border-radius:99px;font-size:16px;font-weight:550;transition:background .25s}
+.menu a:hover{background:rgba(52,56,54,.07)}
+.menu a.on{background:rgba(52,56,54,.09)}
+.menu a.end{margin-left:8px;background:var(--ink);color:#fff}
+.menu a.end:hover{background:#1f2220}
+.tog{display:none}
+
+/* 큰 화면 */
+.panel{position:relative;overflow:hidden;border-radius:var(--r);isolation:isolate;transform:translateZ(0)}
+.shot{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1s;z-index:-1}
+.shot.on{opacity:1}
+.btn{display:inline-flex;align-items:center;gap:12px;min-height:56px;padding:0 28px;border-radius:99px;background:var(--ink);color:#fff;font-size:17px;font-weight:600;transition:background .25s}
+.btn svg{width:17px;height:17px;transition:transform .4s var(--ease)}
+.btn:hover{background:#1f2220}.btn:hover svg{transform:translateY(3px)}
+.btn:active{transform:scale(.98)}
+
+/* 첫 화면: 방 하나를 걸어 들어가며 두 로봇을 차례로 본다 */
+.hero{height:440vh;padding:76px 12px 12px}
+.stage{position:sticky;top:76px;height:calc(100vh - 88px);height:calc(100svh - 88px);min-height:520px;background:var(--bright)}
+.say{position:absolute;left:calc(var(--pad) - 12px);bottom:clamp(28px,6vh,64px);max-width:min(44%,640px)}
+.say.r{left:auto;right:calc(var(--pad) - 12px)}
+.say.h{top:clamp(40px,11vh,110px);bottom:auto;max-width:none}
+h1{font-size:var(--t1);font-weight:650;line-height:1.26;letter-spacing:-.035em}
+.go{position:absolute;left:calc(var(--pad) - 12px);bottom:clamp(28px,6vh,64px)}
+.say h2{font-size:var(--t1);font-weight:650;line-height:1.22;letter-spacing:-.035em}
+.say p{margin-top:14px;font-size:var(--t3);font-weight:500;line-height:1.55;letter-spacing:-.02em}
+.js .fade{opacity:0;visibility:hidden}
+.tag,.pin{position:absolute;left:0;top:0;white-space:nowrap;font-weight:600;letter-spacing:-.02em;pointer-events:none}
+.js .tag,.js .pin{opacity:0}
+.tag{font-size:17px;line-height:1.3;display:flex;align-items:center;gap:9px}
+.tag::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--c)}
+.pin{font-size:17px;line-height:1.3}
+.pin::before{content:"";position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--ink)}
+.pin::after{content:"";position:absolute;top:-1px;left:9px;width:var(--w,72px);height:2px;background:var(--ink)}
+.pin span{position:absolute;top:0;left:calc(var(--w,72px) + 20px);transform:translateY(-50%)}
+.pin.l::after{left:auto;right:9px}
+.pin.l span{left:auto;right:calc(var(--w,72px) + 20px)}
+.prep{position:absolute;right:0;left:44%;top:50%;text-align:center;font-weight:550;color:var(--soft);opacity:0;animation:in .6s 1.4s forwards}
+html:not(.wait) .prep{display:none}
+@keyframes in{to{opacity:1}}
+
+/* 구역 */
+.sec{padding:clamp(88px,15vh,160px) var(--pad) 0}
+.sec>h2,.head{font-size:var(--t1);font-weight:650;line-height:1.2;letter-spacing:-.035em}
+.about .cols{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(36px,6vw,96px);align-items:start;margin-top:clamp(28px,5vh,52px)}
+.about .lead{font-size:var(--t2);font-weight:650;line-height:1.35;letter-spacing:-.03em}
+.about .cols p+p{margin-top:22px;max-width:27em;font-size:var(--t3);font-weight:450;line-height:1.66;letter-spacing:-.02em;text-wrap:pretty}
+.facts{padding:12px clamp(20px,2.2vw,32px);border-radius:var(--r2);background:var(--card)}
+.facts div{display:grid;grid-template-columns:128px minmax(0,1fr);gap:16px;padding:15px 0;font-size:var(--t5);line-height:1.5}
+.facts div+div{border-top:1px solid var(--rule)}
+.facts dt{color:var(--soft)}
+.facts dd{font-weight:600}
+.facts a,.foot a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.facts a:hover,.foot a:hover{text-decoration-thickness:2px}
+
+/* 연구 */
+.work{padding:0 12px}
+.head{padding:clamp(88px,15vh,160px) calc(var(--pad) - 12px) clamp(28px,5vh,52px)}
+.work h3{font-size:var(--t2);font-weight:650;line-height:1.32;letter-spacing:-.035em;text-wrap:balance}
+.work h3+p{margin-top:16px;text-wrap:pretty}
+.w1{height:min(88svh,860px);min-height:600px;background:var(--ankle)}
+.w1 .txt{position:absolute;left:calc(var(--pad) - 12px);top:clamp(40px,9vh,92px);bottom:clamp(28px,6vh,64px);width:min(50%,620px);display:flex;flex-direction:column;justify-content:space-between}
+.w1 h3{font-size:var(--t1);line-height:1.24}.w1 h3+p{max-width:29em}
+.w2{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(28px,4.6vw,72px);padding:clamp(56px,10vh,104px) 0 clamp(56px,10vh,104px) calc(var(--pad) - 12px)}
+.w2 .txt{display:flex;flex-direction:column;justify-content:space-between;gap:36px;padding:8px 0}
+.steps{display:grid;gap:20px}
+.steps li{position:relative;padding-left:22px}
+.steps li::before,.steps li::after{content:"";position:absolute;left:0;top:5px;bottom:5px;width:4px;border-radius:4px;background:var(--rule)}
+.steps li::after{background:var(--heat);transform:scaleY(var(--p,0));transform-origin:50% 0}
+.steps strong{display:block;font-weight:700}
+.steps span{display:block;margin-top:2px;font-size:var(--t5);line-height:1.56;color:var(--soft);text-wrap:pretty}
+.gaitbox{display:flex;flex-direction:column;height:min(84svh,780px);min-height:600px;background:var(--ankle2)}
+.legs{position:relative;flex:1 1 56%}
+.graph{position:relative;flex:0 0 42%;margin:0 clamp(18px,2.6vw,40px) clamp(18px,2.4vw,30px);cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.graph svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.graph path{fill:none}
+.axis{stroke:var(--ink);stroke-width:1.5}.guide{stroke:var(--ink);stroke-opacity:.4;stroke-dasharray:3 5}.size{stroke:var(--ink);stroke-width:1.5}.graph .tip{fill:var(--ink)}
+.ghost{stroke:var(--ink);stroke-opacity:.28;stroke-width:2.5}.curve{stroke:var(--heat);stroke-width:5;stroke-linecap:round}.graph .fill{fill:var(--heat);fill-opacity:.14}.dash{stroke-dasharray:9 8}.curve.dash{stroke-dasharray:8 10}
+.head[d]{padding:0}.graph .head{stroke:var(--ink);stroke-opacity:.35;stroke-width:1.5}.dot{fill:var(--heat);stroke:#fff;stroke-width:3}
+.graph text{font:550 15px/1 var(--font);letter-spacing:-.02em;fill:var(--ink)}
+.graph .step{fill:#59605a;transition:fill .2s}.graph .step.on{fill:#a92a0c;font-weight:750}.graph .num{font-size:14px}.graph .dim{font-weight:650}
+.w3 .panel{height:min(62svh,600px);min-height:380px;background:var(--ankle)}
+.w3 .txt,.pair .txt{padding:clamp(24px,4vh,36px) calc(var(--pad) - 12px) 0}
+.w3 .txt{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:12px clamp(28px,4.6vw,72px)}
+.w3 h3+p{margin-top:.35em;max-width:36em}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(56px,9vh,88px) 12px;margin-top:clamp(64px,12vh,120px)}
+.pair .panel{height:min(92svh,820px);min-height:620px;background:var(--upper)}
+.pair .txt{padding-right:clamp(16px,3vw,44px)}
+.sense{position:absolute;left:clamp(14px,1.5vw,24px);right:clamp(14px,1.5vw,24px);bottom:clamp(14px,1.5vw,24px);display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;padding:18px 22px 18px;border-radius:calc(var(--r) * .55);background:#fff;font-size:15px;font-weight:600;line-height:1.4}
+.sense .tr{position:relative;height:clamp(44px,7vh,62px);margin-top:4px}
+.sense svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+.sense path{fill:none;vector-effect:non-scaling-stroke;stroke:#b9c2c8;stroke-width:2}.sense .main{stroke:var(--heat);stroke-width:3}.sense .arm{stroke:var(--ink);stroke-width:3}
+.sense i{position:absolute;right:-5px;top:0;width:10px;height:10px;border-radius:50%;background:var(--ink)}
+.sense .bd{grid-column:1/-1;height:8px;margin-top:8px;border-radius:8px;overflow:hidden}
+.sense .k0{fill:#cfd6da}.sense .k1{fill:var(--heat)}.sense .k2{fill:#4d86ae}
+.sense ol{grid-column:1/-1;display:flex;justify-content:space-between;margin-top:6px;font-size:18px;color:#858d92}
+.sense li{transition:color .2s}.sense li.on{color:var(--ink);font-weight:750}
+
+/* 논문, 특허, 소식 */
+.list{display:grid;gap:12px;margin-top:clamp(28px,5vh,52px)}
+.pub{display:grid;grid-template-columns:clamp(76px,9vw,132px) minmax(0,1fr) auto;gap:10px clamp(16px,2.4vw,36px);align-items:start;padding:clamp(24px,2.8vw,38px);border-radius:var(--r2);background:var(--card);transition:background .3s}
+.pub time{font-size:var(--t3);font-weight:650;line-height:1.4}
+.pub h3{max-width:32em;font-size:var(--t3);font-weight:650;line-height:1.4;letter-spacing:-.022em;text-wrap:pretty}
+.pub p{margin-top:12px;font-size:var(--t5);line-height:1.56;color:var(--soft)}
+.pub p b{color:var(--ink);font-weight:750;white-space:nowrap}
+.pub p+p{margin-top:2px;color:var(--ink);font-weight:550}
+.pub .out{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 18px;border-radius:99px;border:1.5px solid var(--ink);font-size:15px;font-weight:600;white-space:nowrap;transition:background .25s,color .25s}
+.pub .out svg{width:14px;height:14px}
+a.pub:hover{background:#eef1ea}a.pub:hover .out{background:var(--ink);color:#fff}
+.pats{display:grid;grid-template-columns:clamp(76px,9vw,132px) minmax(0,1fr);gap:8px clamp(16px,2.4vw,36px);padding:clamp(24px,2.8vw,38px)}
+.pats h3{grid-column:1/-1;margin-bottom:10px;font-size:var(--t2);font-weight:650;line-height:1.3;letter-spacing:-.03em}
+.pats ul{grid-column:1/-1}
+.pats li{display:grid;grid-template-columns:clamp(76px,9vw,132px) minmax(0,1fr) auto;gap:clamp(16px,2.4vw,36px);padding:15px 0;border-top:1px solid var(--rule);font-size:var(--t4);line-height:1.5}
+.pats b{font-weight:600;text-wrap:balance}.pats span,.pats i{font-style:normal;color:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:clamp(28px,5vh,52px)}
+.two li{display:flex;flex-direction:column;gap:clamp(28px,6vh,60px);justify-content:space-between;padding:clamp(24px,2.8vw,38px);border-radius:var(--r2);background:var(--card)}
+.two time{font-size:var(--t2);font-weight:600;line-height:1.2;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.two strong{display:block;font-size:var(--t3);font-weight:650;line-height:1.46;letter-spacing:-.022em;text-wrap:pretty}
+.two p{margin-top:10px;font-size:var(--t5);color:var(--soft)}
+
+/* 연락 */
+.contact{padding:clamp(88px,15vh,160px) 12px 0}
+.contact .panel{height:min(88svh,860px);min-height:600px;background:#e2cdb4}
+.contact .txt{position:absolute;left:calc(var(--pad) - 12px);top:clamp(40px,9vh,92px);width:min(46%,600px)}
+.contact h2{font-size:var(--t1);font-weight:650;line-height:1.2;letter-spacing:-.035em}
+.contact p{margin-top:18px;font-size:var(--t3);line-height:1.6;text-wrap:pretty}
+.mail{position:absolute;left:calc(var(--pad) - 12px);bottom:clamp(28px,6vh,64px);font-size:clamp(23px,4.4vw,66px);font-weight:650;line-height:1.2;letter-spacing:-.04em;background:linear-gradient(currentColor,currentColor) 0 100%/100% 2px no-repeat;transition:background-size .5s var(--ease)}
+.mail:hover{background-size:0 2px}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 40px;padding:28px calc(var(--pad) - 12px) 36px;font-size:15px}
+.foot a{font-weight:650}
+
+/* 3D를 쓸 수 없는 기기: 색 면과 글만 남긴다 */
+.no3d .hero{height:auto}.no3d .stage{position:relative;top:0}.no3d .shot,.no3d .tag,.no3d .pin,.no3d .say.s1,.no3d .say.s3{display:none}
+.no3d .js-hide{display:none}
+
+@media (max-width:1100px){.pub{grid-template-columns:clamp(76px,9vw,132px) minmax(0,1fr)}.pub .out{grid-column:2;justify-self:start;margin-top:8px}}
+@media (max-width:900px){
+  .name span{display:none}
+  .hero{padding-top:64px}.top .in{height:60px}.stage{top:64px;height:calc(100svh - 76px)}
+  .say{max-width:none;right:calc(var(--pad) - 12px)}.say.r{left:calc(var(--pad) - 12px)}
+  .say.h{top:28px}.go{bottom:24px}
+  .prep{left:0}
+  .say.s1,.say.s2,.say.s3{bottom:28px}
+  .about .cols,.w2,.w3 .txt,.pair,.two{grid-template-columns:minmax(0,1fr)}
+  .w1{height:min(92svh,820px)}
+  .w1 .txt,.contact .txt{width:auto;right:calc(var(--pad) - 12px)}
+  .w1 .txt{top:32px;bottom:auto;gap:14px;justify-content:flex-start}
+  .w2{padding-left:0;gap:24px}.w2 .txt{padding:0 calc(var(--pad) - 12px)}
+  .pin{font-size:16px}
+}
+@media (max-width:620px){
+  .top .in{padding:0 8px 0 20px}
+  .name span{display:none}
+  .js .tog{display:flex;align-items:center;height:48px;padding:0 14px;border:0;background:none;color:inherit;font:600 16px/1 var(--font);cursor:pointer;position:relative;z-index:2}
+  .name{position:relative;z-index:2}
+  .js .menu{position:fixed;inset:0;height:100dvh;flex-direction:column;align-items:stretch;justify-content:center;gap:4px;padding:70px 12px 24px;background:var(--bg);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+  .js .open .menu{opacity:1;visibility:visible;transition:opacity .3s}
+  .js .menu a{height:auto;padding:12px 16px;border-radius:20px;font-size:34px;font-weight:650;letter-spacing:-.03em}
+  .js .menu a.end{margin:8px 0 0}
+  .top.open{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
+  html:not(.js) .menu a{padding:0 6px;font-size:13px}
+  .tag{font-size:14px;gap:6px}.tag::before{width:9px;height:9px}
+  .pin{--w:16px;font-size:15px}.pin span{left:33px}
+  .facts div{grid-template-columns:112px minmax(0,1fr);gap:12px}
+  .graph text{font-size:13px}.graph .num{font-size:12px}
+  .graph{flex-basis:46%;margin:0 12px 14px}
+  .pub,.pats li{grid-template-columns:minmax(0,1fr)}.pub .out{grid-column:1}
+  .pats li{grid-template-columns:52px minmax(0,1fr) auto;gap:10px}
+  .sense{gap:2px 16px;padding:14px 16px}
+  .pair .panel{min-height:600px;height:min(86svh,720px)}
+}
+@media (max-height:500px) and (min-width:621px){.w1 .txt,.contact .txt{right:auto;width:50%}.w1 h3,.contact h2{font-size:28px}.contact .txt{top:24px}.contact p{font-size:17px}}
+@media (max-height:559px) and (min-width:621px){.stage,.w1,.contact .panel{min-height:0}.say.h{top:24px}.tag{display:none}h1,.say h2{font-size:28px}}
+html:not(.js) .hero{height:auto}
+html:not(.js) .fade{display:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01s!important;transition:none!important}}
+@media print{.top,.shot,.tag,.pin,.go,.fade,.sense,.gaitbox{display:none!important}.hero,.stage,.panel{height:auto!important;min-height:0!important;position:static!important}.txt,.say,.mail{position:static!important;width:auto!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#about">본문으로 건너뛰기</a>
+<header class="top" id="top">
+  <div class="in">
+    <a class="name" href="#home"><b>Eunsung Joo</b> <span>Wearable Robot</span></a>
+    <button class="tog" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+    <nav class="menu" id="menu" aria-label="주요 메뉴">
+      <a href="#about">About</a>
+      <a href="#research">Research</a>
+      <a href="#publications">Publications</a>
+      <a href="#news">News</a>
+      <a class="end" href="#contact">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero" id="home">
+    <div class="stage panel">
+      <canvas class="shot" id="hero" role="img" aria-label="햇빛이 드는 방에 선 마네킹 두 개. 하나는 발목 보조 소프트 웨어러블 로봇을, 다른 하나는 상지 외골격 로봇을 착용했다."></canvas>
+      <div class="say h s0"><h1>발목과 상지를 보조하는<br><span class="nb">웨어러블 로봇을 연구합니다.</span></h1></div>
+      <a class="btn go s0" href="#research">View Research<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v13M3.500 9.500 9 15l5.500-5.500"/></svg></a>
+      <p class="prep" role="status">3D 모형을 준비하고 있습니다</p>
+      <p class="tag" data-of="A" style="--c:#7f9366">소프트 웨어러블 로봇</p>
+      <p class="tag" data-of="B" style="--c:#5f8fb3">상지 외골격 로봇</p>
+      <div class="say fade s1"><h2>소프트<br>웨어러블 로봇</h2></div>
+      <p class="pin" data-of="A" data-at="pack"><span>제어부와 배터리</span></p>
+      <p class="pin" data-of="A" data-at="sma"><span>SMA 인공 근섬유</span></p>
+      <div class="say fade s2"><h2 lang="en">Ankle Assist</h2><p>인공 근섬유가 수축하면서<br><span class="nb">뒤꿈치를 당겨 발목을 보조합니다.</span></p></div>
+      <div class="say r fade s3"><h2>상지<br>외골격 로봇</h2></div>
+      <p class="pin" data-of="B" data-at="motor"><span>어깨 구동 모듈</span></p>
+      <p class="pin" data-of="B" data-at="fmg"><span>근육 힘 센서(FMG)</span></p>
+    </div>
+  </section>
+
+  <section class="sec about" id="about">
+    <h2>About</h2>
+    <div class="cols">
+      <div>
+        <p class="lead">안녕하세요, <span class="nb">주은성입니다.</span></p>
+        <p>아주대학교에서 연구원으로 일하며, 사람의 발목과 상지를 보조하는 웨어러블 로봇을 연구하고&nbsp;있습니다.</p>
+        <p>특히 소프트 웨어러블 로봇의 액추에이터 성능&nbsp;분석과 보행&nbsp;시&nbsp;출력&nbsp;구간을 안정화시키기&nbsp;위한 제어&nbsp;알고리즘을 집중적으로 연구&nbsp;중입니다.</p>
+      </div>
+      <dl class="facts">
+        <div><dt>Experience</dt><dd>아주대학교 석사 후 연구원 <span class="nb">(2026.09–현재)</span></dd></div>
+        <div><dt>Education</dt><dd>아주대학교 기계공학과 <span class="nb">공학 석사</span> <span class="nb">(2024–2026)</span></dd></div>
+        <div><dt>Undergraduate</dt><dd>아주대학교 기계공학과 <span class="nb">(–2024)</span></dd></div>
+        <div><dt>Lab / Advisor</dt><dd>MIRR Lab · 고제성 교수</dd></div>
+        <div><dt>Focus</dt><dd>Wearable Robot · Control</dd></div>
+        <div><dt>Tools</dt><dd>CATIA V5, SolidWorks, Python</dd></div>
+        <div><dt>Email</dt><dd><a href="mailto:ysa3468@ajou.ac.kr">ysa3468@ajou.ac.kr</a></dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="work" id="research">
+    <h2 class="head">Research</h2>
+    <article class="w1 panel">
+      <canvas class="shot" id="robot" aria-hidden="true"></canvas>
+      <div class="txt"><h3>옷처럼 입는 <span class="nb">발목 보조 로봇의</span> <span class="nb">힘 제어</span></h3><p>형상기억합금(SMA) 인공 근섬유가 수축하면서 뒤꿈치를 당기며 보조합니다. 로드셀로 측정한 힘을 피드백받아 보행에 맞춘 목표 힘을 따라가게 하고, 보행 실험으로 실제 보조력을 측정했습니다.</p></div>
+    </article>
+    <article class="w2" id="control">
+      <div class="txt">
+        <div><h3>발을 <span class="nb">밀어내는 순간에</span> <span class="nb">힘을 더합니다.</span></h3><p>보행 보조를 위해 가우시안 프로파일을 적용하여 <span class="nb">목표 보조력에</span> 도달하도록 제어합니다.</p></div>
+        <ul class="steps">
+          <li class="on"><strong>보행 주기 추정</strong><span>발바닥의 압력 센서(FSR)로 걸음의 어느 구간인지 추정합니다.</span></li>
+          <li><strong>목표 힘 추종</strong><span>로드셀로 잰 힘을 피드백받아 PI 제어기가 인공 근섬유의 전류를 조절합니다.</span></li>
+          <li><strong>자연 냉각</strong><span>힘이 내려가는 점선 구간은 인공 근섬유가 식는 속도를 따르므로 제어 변수에서 분리했습니다.</span></li>
+        </ul>
+      </div>
+      <div class="gaitbox panel">
+        <div class="legs"><canvas class="shot" id="legs" aria-hidden="true"></canvas></div>
+        <div class="graph"><svg role="img" aria-label="보행 주기에 따른 발목 보조력 프로파일. 보행 주기 약 25%에서 힘이 오르기 시작해 약 52%에서 최대가 되고 약 67%에서 끝난다."></svg></div>
+      </div>
+    </article>
+    <article class="w3">
+      <div class="panel"><canvas class="shot" id="sma" aria-hidden="true"></canvas></div>
+      <div class="txt"><h3>인공 근섬유의 <span class="nb">구성 및</span> <span class="nb">기계적 특성화 분석</span></h3><p>SMA 와이어의 출력을 설정 가능한 4개의 파라미터로 나누어 목표 보조력에 도달 가능한 구동 조건을 정했습니다.</p></div>
+    </article>
+    <div class="pair">
+      <article>
+        <div class="panel"><canvas class="shot" id="exo" aria-hidden="true"></canvas></div>
+        <div class="txt"><h3>멀티모달 센서 융합 기반 상지 재활 로봇의 사용자 의도 대응형 모듈 중개연구</h3><p>팔을 움직이려는 의도를 센서로 읽고, 의도에 맞춰 팔을 돕는 상지 재활 로봇을 연구합니다.</p></div>
+      </article>
+      <article>
+        <div class="panel"><canvas class="shot" id="sensor" aria-hidden="true"></canvas>
+          <div class="sense" aria-hidden="true"><div><p>근육 압력</p><div class="tr"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><g></g></svg></div></div><div><p>팔 각도</p><div class="tr"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><g></g></svg><i></i></div></div><div class="tr bd"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><g></g></svg></div><ol><li>유지</li><li>들기</li><li>내리기</li></ol></div>
+        </div>
+        <div class="txt"><h3>압력 센서(BFS)의 신뢰성 평가와 <span class="nb">동작 의도 인식</span></h3><p>실리콘 구조 네 가지를 비교하여 센서 신뢰성이 높은 구조를 선정하였습니다. 또한 압력 센서로 측정한 팔 근육의 압력과 관성 센서(IMU)의 신호를 함께 사용하여 팔을 들고 내리고 유지하려는 의도를 구분합니다.</p></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="sec" id="publications">
+    <h2>Publications</h2>
+    <ul class="list">
+      <li><div class="pub"><time datetime="2026">2026</time><div>
+        <h3 lang="en">FSR and IMU sensors-based gait event detection and activity recognition for a soft wearable robot during walking and <span class="nb">sit-to-stand</span></h3>
+        <p lang="en">Changhwan Kim, Seungbin Im, <b>Eunsung Joo</b>, Sumin Koo, <span class="nb">Je-Sung Koh</span></p>
+        <p>Journal of Military Robotics Society (국방로봇학회논문집)</p></div></div></li>
+      <li><a class="pub" href="https://ieeexplore.ieee.org/abstract/document/11246078" target="_blank" rel="noopener noreferrer"><time datetime="2025">2025</time><div>
+        <h3 lang="en">Design and Control of Soft Robotic Wearable with <span class="nb">SMA-based</span> Artificial Muscle Fibers for Ankle Assistance</h3>
+        <p lang="en"><b>Eunsung Joo</b>, Changhwan Kim, Seungbin Im, Sumin Helen Koo, <span class="nb">Je-Sung Koh</span></p>
+        <p lang="en">2025 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)</p></div>
+        <span class="out">IEEE Xplore에서 보기<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14 14 4M6 4h8v8"/></svg></span></a></li>
+      <li><a class="pub" href="https://journals.sagepub.com/doi/abs/10.1177/00405175251379085" target="_blank" rel="noopener noreferrer"><time datetime="2025">2025</time><div>
+        <h3 lang="en">Development and evaluation of <span class="nb">underwear-type</span> wearable robotic pants for gait assistance</h3>
+        <p lang="en">Gayeon Lee, Jeong Eun Yoon, Ju Hyeon Oh, Soah Park, Yumin Cho, Changhwan Kim, Seungbin Im, <b>Eunsung Joo</b>, Sung Kyu Lee, <span class="nb">Je-Sung Koh</span>, Sumin Helen Koo</p>
+        <p lang="en">Textile Research Journal</p></div>
+        <span class="out">SAGE Journals에서 보기<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14 14 4M6 4h8v8"/></svg></span></a></li>
+    </ul>
+    <div class="pats">
+      <h3 lang="en">Patents</h3>
+      <ul>
+        <li><span>2025</span><b>인공근섬유 모듈, 이를 이용한 보행 보조 의복 및 인공근섬유 모듈 제어 방법</b><i>출원</i></li>
+        <li><span>2024</span><b>웨어러블 보행 보조 시스템 및 그 방법</b><i>출원</i></li>
+        <li><span>2024</span><b>보행 보조를 위한 웨어러블 로봇 팬츠</b><i>출원</i></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec" id="news">
+    <h2>Latest News</h2>
+    <ul class="two">
+      <li><time datetime="2025-10-23">25.10.23</time><div><strong>2025 IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS) <span class="nb">구두 및 포스터 발표</span></strong><p>웨어러블 로봇의 액추에이터 및 제어 연구 결과를 발표했습니다.</p></div></li>
+      <li><time datetime="2025-02-15">25.02.15</time><div><strong>제20회 한국로봇종합학술대회(KRoC) <span class="nb">포스터 발표</span></strong><p>SMA 기반 액추에이터의 출력 특성화 연구 결과를 발표했습니다.</p></div></li>
+    </ul>
+  </section>
+
+  <section class="contact" id="contact">
+    <div class="panel">
+      <canvas class="shot" id="dusk" aria-hidden="true"></canvas>
+      <div class="txt"><h2>Contact</h2><p>웨어러블 로봇, 로봇 액추에이터, 로봇 제어 관련 연구 연락을 환영합니다. 이메일로 연락 주시면 빠르게 답변드리겠습니다.</p></div>
+      <a class="mail" href="mailto:ysa3468@ajou.ac.kr">ysa3468@ajou.ac.kr</a>
+    </div>
+    <footer class="foot"><a href="https://github.com/EunsungJOO" target="_blank" rel="noopener noreferrer">GitHub</a><small>© 2026 주은성. Wearable Robotics Research Portfolio.</small></footer>
+  </section>
+</main>
+<script>
+(function(){
+  var top=document.querySelector('.top'),tog=document.querySelector('.tog'),main=document.querySelector('main'),links=[].slice.call(document.querySelectorAll('.menu a'));
+  function open(v){top.classList.toggle('open',v);tog.setAttribute('aria-expanded',v);tog.textContent=v?'Close':'Menu';main.inert=v;document.documentElement.style.overflow=v?'hidden':''}
+  tog.addEventListener('click',function(){open(!top.classList.contains('open'))});
+  links.forEach(function(a){a.addEventListener('click',function(){open(false)})});
+  addEventListener('keydown',function(e){if(e.key==='Escape'&&top.classList.contains('open')){open(false);tog.focus()}});
+  addEventListener('resize',function(){if(innerWidth>620&&top.classList.contains('open'))open(false)});
+  // 지금 보고 있는 구역을 메뉴에 표시한다
+  var secs=links.map(function(a){return document.querySelector(a.getAttribute('href'))});
+  function mark(){var k=-1;secs.forEach(function(s,i){if(s.getBoundingClientRect().top<=innerHeight*.45)k=i});links.forEach(function(a,i){a.classList.toggle('on',i===k&&!a.classList.contains('end'));if(i===k)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')})}
+  addEventListener('scroll',mark,{passive:true});mark();
+})();
+</script>
+<script type="module" src="scene.js"></script>
+</body>
+</html>
