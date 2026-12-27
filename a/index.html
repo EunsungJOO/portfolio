@@ -12,18 +12,14 @@
 <meta property="og:description" content="발목과 상지를 보조하는 웨어러블 로봇을 연구합니다.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%239aab84'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23f7f7f7'/%3E%3C/svg%3E">
 <meta name="color-scheme" content="only light">
-<script>document.documentElement.className='js';function no3d(){document.documentElement.classList.add('no3d');dispatchEvent(new Event('resize'))}
-// 3D가 뜨기 전에 코드가 멈추면 정지 그림으로 바꾼다
-addEventListener('error',function(e){var f=e.filename||'';if(!document.documentElement.classList.contains('gl')&&(f.indexOf(location.origin)===0||f.indexOf('https://cdn.jsdelivr.net/')===0))no3d()})</script>
+<script>document.documentElement.className='js'</script>
+<link rel="preload" as="image" type="image/webp" href="media/open-n.webp" media="(max-aspect-ratio:5/6)" fetchpriority="high">
+<link rel="preload" as="image" type="image/webp" href="media/open-w.webp" media="not all and (max-aspect-ratio:5/6)" fetchpriority="high">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="modulepreload" href="page.js">
+<link rel="modulepreload" href="play.js">
 <link rel="modulepreload" href="../3d/signal.js">
 <link rel="modulepreload" href="../3d/chart.js">
-<link rel="modulepreload" href="../3d/rig.js">
-<link rel="modulepreload" href="../3d/model.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/meshoptimizer@1.3.0/meshopt_decoder.mjs">
-<link rel="preload" as="fetch" href="../3d/model/hero.bin" crossorigin fetchpriority="low">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css" crossorigin media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css"></noscript>
 <style>
@@ -49,7 +45,7 @@ svg,canvas{display:block}
 .skip:focus{top:14px}
 
 /* 머리글 */
-.top{position:fixed;inset:0 0 auto;z-index:50;background:rgba(247,247,247,.9);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.top{position:fixed;inset:0 0 auto;z-index:50;background:#f7f7f7} /* 흐림 효과는 뒤에서 움직이는 화면을 매번 다시 계산하게 하므로 쓰지 않는다 */
 .top .in{display:flex;align-items:center;justify-content:space-between;gap:24px;height:72px;padding:0 calc(var(--pad) * .5 + 8px)}
 .name{display:flex;align-items:center;height:44px;font-size:20px;font-weight:750;letter-spacing:-.025em;white-space:nowrap}
 .menu{display:flex;align-items:center;gap:4px}
@@ -62,8 +58,13 @@ svg,canvas{display:block}
 
 /* 큰 화면 */
 .panel{position:relative;overflow:hidden;border-radius:var(--r);isolation:isolate;transform:translateZ(0)}
-.shot{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1s;z-index:-1}
-.shot.on{opacity:1}
+/* 미리 그려 둔 장면. 그림(webp) 위에 같은 장면의 영상(mp4)이 얹힌다. 창의 모양이 달라도 로봇의 크기와 자리가 같도록 넓게 그린 그림을 잘라 보인다
+   --W·--H: 그림이 담은 넓이(화면 높이에 담는 길이가 1), --a: 이보다 좁은 창에서는 조금 작게 보인다, --fx·--fy: 바라보는 점이 놓이는 자리. film_v3.js와 같은 값이다 */
+.seat{position:absolute;inset:0;z-index:-1;container-type:size}
+.film{position:absolute;--s:min(100cqh,calc(100cqw / var(--a)));--w:max(calc(var(--W) * var(--s)),100cqw,calc(100cqh * var(--W) / var(--H)));width:var(--w);height:calc(var(--w) * var(--H) / var(--W));left:calc((100cqw - var(--w)) * var(--fx));top:calc((100cqh - var(--w) * var(--H) / var(--W)) * var(--fy))}
+.film img,.film video{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none}
+.film video{opacity:0;transition:opacity .25s}.film.live video{opacity:1}.film .turn{position:absolute;z-index:1;opacity:0;transition:opacity .2s}.film .turn.on{opacity:1}
+@supports not (width:1cqw){.film{inset:0;width:100%;height:100%}.film :is(img,video){object-fit:cover}}
 .btn{display:inline-flex;align-items:center;gap:12px;min-height:56px;padding:0 28px;border-radius:99px;background:var(--ink);color:#fff;font-size:17px;font-weight:600;transition:background .25s}
 .btn svg{width:17px;height:17px;transition:transform .4s var(--ease)}
 .btn:hover{background:#1f2220}.btn:hover svg{transform:translateY(3px)}
@@ -71,13 +72,12 @@ svg,canvas{display:block}
 
 /* 첫 화면: 방 하나를 걸어 들어가며 두 로봇을 차례로 본다 */
 .hero{height:440vh;padding:76px 12px 12px}
-.stage{position:sticky;top:76px;height:calc(100vh - 88px);height:calc(100svh - 88px);min-height:520px;background:var(--bright);container-type:size}
-/* 3D가 준비되는 동안 보이는 같은 장면의 그림. --m은 화면에서 1미터의 길이로, scene.js의 첫 카메라와 같은 값이다 */
-.still{position:absolute;inset:0;z-index:-2;overflow:hidden}
-.still img{position:absolute;display:block;max-width:none;height:auto;--m:min(100cqh / 2.28,100cqw / 3.694);width:calc(8.6 * var(--m));left:calc(70cqw - 6 * var(--m));top:calc(51cqh - 1.95 * var(--m))}
-@media (max-aspect-ratio:24/25),(max-aspect-ratio:6/5) and (max-width:900px) and (min-height:501px){.still img{--m:min(100cqh / 3.52,100cqw / 1.76);width:calc(5.2 * var(--m));left:calc(50cqw - 2.6 * var(--m));top:calc(53cqh - 2.4 * var(--m))}}
-@media (min-aspect-ratio:6/5) and (max-width:900px) and (min-height:501px){html.js:not(.no3d) .still{display:none}}
-@supports not (width:1cqw){.still img{inset:0;width:100%;height:100%;object-fit:cover;object-position:75% 50%}@media (max-aspect-ratio:24/25){.still img{object-position:50% 50%}}}
+.stage{position:sticky;top:76px;height:calc(100vh - 88px);height:calc(100svh - 88px);min-height:520px;background:var(--bright)}
+/* 네 자리의 영상이 겹쳐 있고 지금 머무는 자리만 보인다. .walk는 자리 사이를 걸어가는 그림이다 */
+.stage .film{--W:2.4;--H:1.15;--a:1.62;visibility:hidden}.stage .film.on{visibility:visible}
+.s0f{--fx:.7;--fy:.51}.s1f{--fx:.62;--fy:.5}.s2f{--fx:.68;--fy:.55}.s3f{--fx:.3;--fy:.5}
+@media (max-aspect-ratio:5/6){.stage .film{--W:.66;--H:1.06;--a:.5}.s0f{--fx:.5;--fy:.53}.s1f{--fx:.36;--fy:.42}.s2f{--fx:.46;--fy:.44}.s3f{--fx:.36;--fy:.36}}
+.walk{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .16s}.walk.on{opacity:1}
 .say{position:absolute;left:calc(var(--pad) - 12px);bottom:clamp(28px,6vh,64px);max-width:min(44%,640px)}
 .say.r{left:auto;right:calc(var(--pad) - 12px)}
 .say.h{top:clamp(40px,11vh,110px);bottom:auto;max-width:none}
@@ -123,7 +123,7 @@ h1{font-size:var(--t1);font-weight:650;line-height:1.26;letter-spacing:-.035em}
 .head{padding:clamp(88px,15vh,160px) calc(var(--pad) - 12px) clamp(28px,5vh,52px)}
 .work h3{font-size:var(--t2);font-weight:650;line-height:1.32;letter-spacing:-.035em;text-wrap:balance}
 .work h3+p{margin-top:16px;text-wrap:pretty}
-.w1{height:min(88svh,860px);min-height:600px;background:var(--ankle)}
+.w1{height:min(88svh,860px);min-height:600px;background:var(--ankle)}.w1 .film,.u1 .film{--W:3;--H:1.1;--a:1.6;--fx:.72;--fy:.5}
 .w1 .txt{position:absolute;left:calc(var(--pad) - 12px);top:clamp(40px,9vh,92px);bottom:clamp(28px,6vh,64px);width:min(50%,620px);display:flex;flex-direction:column;justify-content:space-between}
 .w1 h3{font-size:var(--t1);line-height:1.24}
 .w1 h3+p,.u1 h3+p{max-width:29em;font-size:clamp(17px,1.42vw,21px);line-height:1.6;letter-spacing:-.018em}
@@ -131,7 +131,7 @@ h1{font-size:var(--t1);font-weight:650;line-height:1.26;letter-spacing:-.035em}
 .grab{cursor:grab;touch-action:pan-y}.grab.held{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .grab .txt{pointer-events:none}.grab .txt>*{pointer-events:auto;cursor:auto}
 .hint{position:absolute;bottom:clamp(28px,6vh,64px);display:none;align-items:center;gap:10px;height:44px;padding:0 18px;border-radius:99px;background:rgba(255,255,255,.62);font-size:15px;font-weight:600;letter-spacing:-.02em;pointer-events:none;transition:opacity .5s}
-.hint svg{width:20px;height:17px}.grab .shot.on~.hint{display:flex}.grab.used .hint{opacity:0}
+.hint svg{width:20px;height:17px}.grab .hint{display:flex}.grab.used .hint{opacity:0}
 .w1 .hint{right:calc(var(--pad) - 12px)}.u1 .hint{left:calc(var(--pad) - 12px)}
 .w2{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(28px,4.6vw,72px);padding:clamp(56px,10vh,104px) 0 clamp(56px,10vh,104px) calc(var(--pad) - 12px)}
 .w2 .txt{display:flex;flex-direction:column;justify-content:space-between;gap:36px;padding:8px 0}
@@ -142,7 +142,7 @@ h1{font-size:var(--t1);font-weight:650;line-height:1.26;letter-spacing:-.035em}
 .steps strong{display:block;font-weight:700}
 .steps span{display:block;margin-top:2px;font-size:var(--t5);line-height:1.56;color:var(--soft);text-wrap:pretty}
 .gaitbox{display:flex;flex-direction:column;height:600px;height:min(84svh,780px);min-height:600px;background:var(--ankle2)}
-.legs{position:relative;flex:1 1 56%}
+.legs{position:relative;flex:1 1 56%}.legs .film{--W:1.8;--H:1.07;--s:min(100cqh / .7,100cqw / 1.08);--fx:.5;--fy:1}
 .graph{position:relative;flex:0 0 42%;margin:0 clamp(18px,2.6vw,40px) clamp(18px,2.4vw,30px);cursor:ew-resize;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .graph svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .graph path{fill:none}
@@ -151,19 +151,26 @@ h1{font-size:var(--t1);font-weight:650;line-height:1.26;letter-spacing:-.035em}
 .head[d]{padding:0}.graph .head{stroke:var(--ink);stroke-opacity:.35;stroke-width:1.5}.dot{fill:var(--heat);stroke:#fff;stroke-width:3}
 .graph text{font:550 15px/1 var(--font);letter-spacing:-.02em;fill:var(--ink)}
 .graph .step{fill:#505751;transition:fill .2s}.graph .step.on{fill:#a92a0c;font-weight:750}.graph .num{font-size:14px}.graph .dim{font-weight:650}
-.w3 .panel{height:min(62svh,600px);min-height:380px;background:var(--ankle)}
+.w3 .panel{height:min(62svh,600px);min-height:380px;background:var(--ankle)}.w3 .film{--W:3.5;--H:1;--a:.01;--fx:.5;--fy:.5}
 .w3 .txt{padding:clamp(24px,4vh,36px) calc(var(--pad) - 12px) 0;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:12px clamp(28px,4.6vw,72px)}
 .w3 h3+p{margin-top:.35em;max-width:36em}
 /* 상지: 넓은 화면에서 팔을 드는 모습을 먼저 보이고, 이어서 센서를 확대한다 */
-.u1{height:min(82svh,780px);min-height:580px;margin-top:clamp(88px,15vh,152px);background:var(--upper)}
+.u1{height:min(82svh,780px);min-height:580px;margin-top:clamp(88px,15vh,152px);background:var(--upper)}.u1 .film{--fx:.29}
 .u1 .txt{position:absolute;right:calc(var(--pad) - 12px);top:clamp(40px,9vh,92px);bottom:clamp(28px,6vh,64px);width:min(39%,500px);display:flex;flex-direction:column;justify-content:space-between}
 .u2{grid-template-columns:minmax(0,7fr) minmax(0,4fr);padding:clamp(56px,10vh,104px) calc(var(--pad) - 12px) 0 0}
 .u2 .txt{order:2}
-.fmg{height:min(84svh,780px);min-height:600px;background:var(--upper)}
+.fmg{display:flex;flex-direction:column;height:min(84svh,780px);min-height:600px;background:#c6dced}
+/* 사람은 신호 카드 위의 빈자리에 맞추고, 그림은 카드 뒤까지 이어진다. 왼쪽 위의 원은 센서를 확대한 단면이다 */
+.view{position:relative;flex:1 1 0;min-height:0;container-type:size}
+.view .film{--m:calc(100cqh / 1.2);--w:max(calc(2.65 * var(--m)),100cqw);height:calc(var(--w) * 1.83 / 2.65);left:calc(57cqw - var(--w) * .566);top:calc(58cqh - var(--w) * .71 / 2.65);overflow:hidden}
+.view .film video{right:auto;width:calc(100% * 2256 / 1696)} /* 영상의 오른쪽에는 단면이 붙어 있다 */
+.lens{position:absolute;left:max(24px,5cqw);top:max(24px,5cqw);width:calc(2 * min(21cqw,27cqh));aspect-ratio:1;border-radius:50%;overflow:hidden;background:#3a5063}
+.lens :is(img,canvas){position:absolute;inset:0;width:100%;height:100%}.lens canvas{opacity:0}.lens.live canvas{opacity:1}.lens::after{content:"";position:absolute;inset:-1px;border:3.5px solid #fff;border-radius:50%}
+.tie{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:#fff}.tie path{stroke-opacity:.6;stroke-width:1.75}.tie circle{stroke-width:2.5}
 .notes{display:grid;gap:24px}
 .notes div{padding-top:20px;border-top:1px solid var(--rule)}
 .notes dt{font-weight:700}.notes dd{margin-top:4px;color:var(--soft);text-wrap:pretty}
-.sense{position:absolute;left:clamp(14px,1.5vw,24px);right:clamp(14px,1.5vw,24px);bottom:clamp(14px,1.5vw,24px);display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;padding:18px 22px 18px;border-radius:calc(var(--r) * .55);background:#fff;font-size:15px;font-weight:600;line-height:1.4}
+.sense{position:relative;margin:0 clamp(14px,1.5vw,24px) clamp(14px,1.5vw,24px);display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;padding:18px 22px 18px;border-radius:calc(var(--r) * .55);background:#fff;font-size:15px;font-weight:600;line-height:1.4}
 .sense .tr{position:relative;height:clamp(44px,7vh,62px);margin-top:4px}
 .sense svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
 .sense path{fill:none;vector-effect:non-scaling-stroke;stroke:#b9c2c8;stroke-width:2}.sense .main{stroke:var(--heat);stroke-width:3}.sense .arm{stroke:var(--ink);stroke-width:3}
@@ -198,7 +205,7 @@ a.pub:hover{background:#eef1ea}a.pub:hover .out{background:var(--ink);color:#fff
 
 /* 연락 */
 .contact{padding:clamp(88px,15vh,160px) 12px 0;scroll-margin-top:calc(-1 * clamp(88px,15vh,160px))} /* 메뉴에서 오면 이메일까지 한 화면에 들어오게 한다 */
-.contact .panel{height:600px;height:min(100svh - 100px,860px);min-height:290px;min-height:clamp(290px,100svh - 100px,600px);background:#e2cdb4}
+.contact .panel{height:600px;height:min(100svh - 100px,860px);min-height:290px;min-height:clamp(290px,100svh - 100px,600px);background:#e2cdb4}.contact .film{--W:2.4;--H:1.25;--a:1.727;--fx:.745;--fy:.52}
 .contact .txt{position:absolute;left:calc(var(--pad) - 12px);top:clamp(40px,9vh,92px);width:min(46%,600px)}
 .contact h2{font-size:var(--t1);font-weight:650;line-height:1.2;letter-spacing:-.035em}
 .contact p{margin-top:18px;font-size:var(--t3);line-height:1.6;text-wrap:pretty}
@@ -207,16 +214,9 @@ a.pub:hover{background:#eef1ea}a.pub:hover .out{background:var(--ink);color:#fff
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 40px;padding:28px calc(var(--pad) - 12px) 36px;font-size:15px}
 .foot a{font-weight:650;padding:10px 0;margin:-10px 0}
 
-/* 3D를 쓸 수 없는 기기: 같은 장면의 그림을 보인다 */
-.no3d .hero,html:not(.js) .hero{height:auto}.no3d .stage,html:not(.js) .stage{position:relative;top:0}
-:is(.no3d,html:not(.js)) :is(.shot,.tag,.pin,.fade){display:none}.no3d .hint{display:none!important}
-.no3d .w1,html:not(.js) .w1{background:var(--ankle) url(../3d/model/robot.webp) 72% 50%/cover}
-.no3d .legs,html:not(.js) .legs{background:url(../3d/model/legs.webp) 50% 50%/cover}
-:is(.no3d .w3,.w3.no3d) .panel,html:not(.js) .w3 .panel{background:var(--ankle) url(../3d/model/sma.webp) 50% 50%/cover}
-.no3d .u1::before,html:not(.js) .u1::before{content:"";position:absolute;inset:0 46% 0 0;background:url(../3d/model/exo.webp) 50% 18%/cover;-webkit-mask-image:linear-gradient(90deg,#000 72%,transparent);mask-image:linear-gradient(90deg,#000 72%,transparent)}
-.no3d .fmg,html:not(.js) .fmg{background:var(--upper) url(../3d/model/sensor.webp) 50% 0/100% auto no-repeat}
-.no3d .contact .panel,html:not(.js) .contact .panel{background:#e2cdb4 url(../3d/model/dusk.webp) 75% 50%/cover}
-html:not(.js) :is(.sense,.graph){display:none}
+/* 자바스크립트가 꺼진 브라우저: 그림만 보인다 */
+html:not(.js) .hero{height:auto}html:not(.js) .stage{position:relative;top:0}
+html:not(.js) :is(.tag,.pin,.fade,.sense,.graph,.tie){display:none}
 
 @media (max-width:1100px){.pub{grid-template-columns:clamp(76px,9vw,132px) minmax(0,1fr)}.pub .out{grid-column:2;justify-self:start;margin-top:8px}}
 @media (max-width:900px){
@@ -224,11 +224,6 @@ html:not(.js) :is(.sense,.graph){display:none}
   .say{max-width:none;right:calc(var(--pad) - 12px)}.say.r{left:calc(var(--pad) - 12px)}
   .say.h{top:28px}.go{bottom:24px}
   .say.s1,.say.s2,.say.s3{bottom:28px}
-  .no3d .w1,html:not(.js) .w1{height:auto;min-height:0;background:var(--ankle)}
-  .no3d .w1 .txt,html:not(.js) .w1 .txt{position:relative;inset:auto;padding:32px calc(var(--pad) - 12px) 20px}
-  .no3d .w1::after,html:not(.js) .w1::after{content:"";display:block;aspect-ratio:1;background:url(../3d/model/robot.webp) 72% 50%/cover}
-  .no3d .contact .panel,html:not(.js) .contact .panel{background:#e2cdb4}
-  .no3d .u1::before,html:not(.js) .u1::before{inset:44% 0 0;-webkit-mask-image:linear-gradient(transparent,#000 24%);mask-image:linear-gradient(transparent,#000 24%)}
   .about .cols,.w2,.w3 .txt,.two{grid-template-columns:minmax(0,1fr)}
   .u1{height:min(92svh,820px)}.u1 .txt{left:calc(var(--pad) - 12px);width:auto;top:32px;bottom:auto;gap:14px;justify-content:flex-start}
   .u2{padding-right:0}.u2 .txt{order:0}
@@ -239,7 +234,19 @@ html:not(.js) :is(.sense,.graph){display:none}
   .w2{padding-left:0;gap:24px}.w2 .txt{padding:0 calc(var(--pad) - 12px)}
   .pin{font-size:16px}
 }
+/* 좁고 긴 화면: 글 아래의 빈자리(.seat)에 로봇을 맞춘다. 그림은 위아래로 넘쳐 글 뒤까지 이어진다. --m: 화면에서 1미터의 길이 */
+@media (max-width:900px) and (min-height:501px){
+  .w1,.u1,.contact .panel{display:grid;grid-template-rows:auto minmax(0,1fr)}
+  :is(.w1,.u1,.contact) .txt{position:relative;grid-row:1;inset:auto;width:auto;padding:32px calc(var(--pad) - 12px) 0}
+  :is(.w1,.u1,.contact) .seat{position:relative;grid-row:2;inset:auto}
+  .w1 .seat{margin:16px 0 78px}.w1 .film{--m:max(calc(min(max(100cqh,270px),170cqw) / 1.86),calc(100cqw / 3.1));width:calc(3.1 * var(--m));height:calc(5.3 * var(--m));left:calc(50cqw - 1.55 * var(--m));top:auto;bottom:calc(-.67 * var(--m))}
+  .u1 .seat{margin-top:14px}.u1 .film{--m:max(min(calc(max(100cqh,200px) / 1.24),calc(100cqw / 1.2)),calc(100cqw / 2));width:calc(2 * var(--m));height:calc(2.88 * var(--m));left:calc(36cqw - .72 * var(--m));top:auto;bottom:0}
+  .contact .panel{grid-template-rows:auto minmax(0,1fr) auto}.contact .mail{position:relative;grid-row:3;justify-self:start;left:auto;bottom:auto;margin:0 0 clamp(28px,6vh,64px) calc(var(--pad) - 12px)}
+  .contact .seat{margin:14px 0 10px}.contact .film{--m:max(calc(min(max(100cqh,130px),102cqw) / 1.92),calc(100cqw / 2.7));width:calc(2.7 * var(--m));height:calc(5.3 * var(--m));left:calc(50cqw - 1.35 * var(--m));top:auto;bottom:calc(-1.04 * var(--m))}
+  .w3 .film{--W:1.2}
+}
 @media (max-width:620px){
+  .view .film{--w:max(calc(1.76 * var(--m)),100cqw);height:calc(var(--w) * 1.87 / 1.76);left:calc(62cqw - var(--w) * .568);top:calc(58cqh - var(--w) * .71 / 1.76)}.view .film video{width:calc(100% * 1532 / 1092)}
   h1{font-size:min(32px,8vw)}
   .top .in{padding:0 8px 0 20px}
   .js .tog{display:flex;align-items:center;height:48px;padding:0 14px;border:0;background:none;color:inherit;font:600 16px/1 var(--font);cursor:pointer;position:relative;z-index:2}
@@ -272,7 +279,7 @@ html:not(.js) :is(.sense,.graph){display:none}
   .w1 .hint{left:auto;right:calc(var(--pad) - 12px);transform:none}.u1 .hint{left:auto;right:calc(var(--pad) - 12px);transform:none}}
 @media (max-width:620px){html:not(.js) .menu{overflow-x:auto}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}}
-@media print{.stage{container-type:normal}.still,.top,.shot,.tag,.pin,.go,.fade,.sense,.gaitbox{display:none!important}.hero,.stage,.panel{height:auto!important;min-height:0!important;position:static!important}.txt,.say,.mail{position:static!important;width:auto!important}}
+@media print{.seat,.view,.top,.tag,.pin,.go,.fade,.sense,.gaitbox{display:none!important}.hero,.stage,.panel{height:auto!important;min-height:0!important;position:static!important}.txt,.say,.mail{position:static!important;width:auto!important}}
 </style>
 </head>
 <body>
@@ -294,8 +301,13 @@ html:not(.js) :is(.sense,.graph){display:none}
 <main>
   <section class="hero" id="home">
     <div class="stage panel">
-      <picture class="still"><source media="(max-aspect-ratio:24/25),(max-aspect-ratio:6/5) and (max-width:900px) and (min-height:501px)" srcset="../3d/model/open-tall.webp" type="image/webp"><img src="../3d/model/open-wide.webp" alt="햇빛이 드는 방에 선 마네킹 두 개. 하나는 발목 보조 소프트 웨어러블 로봇을, 다른 하나는 상지 외골격 로봇을 착용했다." fetchpriority="high"></picture>
-      <canvas class="shot" id="hero" aria-hidden="true"></canvas>
+      <div class="seat">
+        <div class="film s0f on" data-film="s0" data-when="tall" data-len="7.6"><picture><source media="(max-aspect-ratio:5/6)" srcset="media/open-n.webp" type="image/webp"><img src="media/open-w.webp" alt="햇빛이 드는 방에 선 마네킹 두 개. 하나는 발목 보조 소프트 웨어러블 로봇을, 다른 하나는 상지 외골격 로봇을 착용했다." fetchpriority="high"></picture></div>
+        <div class="film s1f" data-film="s1" data-when="tall" data-len="3.8" aria-hidden="true"><picture><source media="(max-aspect-ratio:5/6)" data-srcset="media/s1-n.webp" type="image/webp"><img data-src="media/s1-w.webp" alt=""></picture></div>
+        <div class="film s2f" data-film="s2" data-when="tall" data-len="3.8" aria-hidden="true"><picture><source media="(max-aspect-ratio:5/6)" data-srcset="media/s2-n.webp" type="image/webp"><img data-src="media/s2-w.webp" alt=""></picture></div>
+        <div class="film s3f" data-film="s3" data-when="tall" data-len="7.6" aria-hidden="true"><picture><source media="(max-aspect-ratio:5/6)" data-srcset="media/s3-n.webp" type="image/webp"><img data-src="media/s3-w.webp" alt=""></picture></div>
+      </div>
+      <canvas class="walk" aria-hidden="true"></canvas>
       <div class="say h s0"><h1><span class="ln"><span>발목과 상지를 보조하는</span></span> <span class="ln"><span class="nb">웨어러블 로봇을 연구합니다.</span></span></h1></div>
       <a class="btn go s0" href="#research">View Research<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v13M3.500 9.500 9 15l5.500-5.500"/></svg></a>
       <p class="tag" data-of="A" style="--c:#7f9366" aria-hidden="true">소프트 웨어러블 로봇</p>
@@ -333,7 +345,7 @@ html:not(.js) :is(.sense,.graph){display:none}
   <section class="work" id="research">
     <h2 class="head">Research</h2>
     <article class="w1 panel">
-      <canvas class="shot" id="robot" aria-hidden="true"></canvas>
+      <div class="seat" aria-hidden="true"><div class="film" data-film="robot" data-when="slim" data-len="3.8"><picture><source media="(max-width:900px) and (min-height:501px)" srcset="media/robot-n.webp" type="image/webp"><img src="media/robot-w.webp" alt="" loading="lazy" decoding="async"></picture><canvas class="turn"></canvas></div></div>
       <span class="hint" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9h18M6 5 2 9l4 4M16 5l4 4-4 4"/></svg>끌어서 돌려 보기</span>
       <div class="txt"><h3>옷처럼 입는 <span class="nb">발목 보조 로봇의</span> <span class="nb">힘 제어</span></h3><p>형상기억합금(SMA) 인공 근섬유가 수축하면서 뒤꿈치를 당기며 보조합니다. 로드셀로 측정한 힘을 피드백받아 보행에 맞춘 목표 힘을 따라가게 하고, 보행 실험으로 실제 보조력을 측정했습니다.</p></div>
     </article>
@@ -347,16 +359,16 @@ html:not(.js) :is(.sense,.graph){display:none}
         </ul>
       </div>
       <div class="gaitbox panel">
-        <div class="legs"><canvas class="shot" id="legs" aria-hidden="true"></canvas></div>
+        <div class="legs" aria-hidden="true"><div class="seat"><div class="film" data-film="legs" data-len="6.4"><img src="media/legs.webp" alt="" loading="lazy" decoding="async"></div></div></div>
         <div class="graph"><svg role="img" aria-label="보행 주기에 따른 발목 보조력 프로파일. 보행 주기 약 25%에서 힘이 오르기 시작해 약 52%에서 최대가 되고 약 67%에서 끝난다."></svg></div>
       </div>
     </article>
     <article class="w3">
-      <div class="panel"><canvas class="shot" id="sma" aria-hidden="true"></canvas></div>
+      <div class="panel"><div class="seat" aria-hidden="true"><div class="film" data-film="strip" data-when="slim" data-len="11.4"><picture><source media="(max-width:900px) and (min-height:501px)" srcset="media/strip-n.webp" type="image/webp"><img src="media/strip-w.webp" alt="" loading="lazy" decoding="async"></picture></div></div></div>
       <div class="txt"><h3>인공 근섬유의 <span class="nb">구성 및</span> <span class="nb">기계적 특성화 분석</span></h3><p>SMA 와이어의 출력을 설정 가능한 4개의 파라미터로 나누어 목표 보조력에 도달 가능한 구동 조건을 정했습니다.</p></div>
     </article>
     <article class="u1 panel">
-      <canvas class="shot" id="exo" aria-hidden="true"></canvas>
+      <div class="seat" aria-hidden="true"><div class="film" data-film="exo" data-when="slim" data-len="7.6"><picture><source media="(max-width:900px) and (min-height:501px)" srcset="media/exo-n.webp" type="image/webp"><img src="media/exo-w.webp" alt="" loading="lazy" decoding="async"></picture><canvas class="turn"></canvas></div></div>
       <span class="hint" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9h18M6 5 2 9l4 4M16 5l4 4-4 4"/></svg>끌어서 돌려 보기</span>
       <div class="txt"><h3><span class="nb">멀티모달 센서 융합 기반</span> <span class="nb">상지 재활 로봇의</span> <span class="nb">사용자 의도 대응형</span> <span class="nb">모듈 중개연구</span></h3><p>팔을 움직이려는 의도를 센서로 읽고, 의도에 맞춰 팔을 돕는 상지 재활 로봇을 연구합니다.</p></div>
     </article>
@@ -368,7 +380,9 @@ html:not(.js) :is(.sense,.graph){display:none}
           <div><dt>동작 의도 인식</dt><dd>압력 센서로 측정한 팔 근육의 압력과 관성 센서(IMU)의 신호를 함께 사용하여 팔을 들고 내리고 유지하려는 의도를 구분합니다.</dd></div>
         </dl>
       </div>
-        <div class="panel fmg"><canvas class="shot" id="sensor" aria-hidden="true"></canvas>
+        <div class="panel fmg">
+          <div class="view" aria-hidden="true"><div class="film" data-film="sensor" data-when="phone" data-len="9"><picture><source media="(max-width:620px)" srcset="media/sensor-n.webp" type="image/webp"><img src="media/sensor-w.webp" alt="" loading="lazy" decoding="async"></picture></div>
+            <svg class="tie"><path/><circle/></svg><div class="lens"><picture><source media="(max-width:620px)" srcset="media/lens-n.webp" type="image/webp"><img src="media/lens-w.webp" alt="" loading="lazy" decoding="async"></picture><canvas></canvas></div></div>
           <div class="sense" aria-hidden="true"><div><p>근육 압력</p><div class="tr"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><g></g></svg></div></div><div><p>팔 각도</p><div class="tr"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><g></g></svg><i></i></div></div><div class="tr bd"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><g></g></svg></div><ol><li>유지</li><li>들기</li><li>내리기</li></ol></div>
         </div>
     </article>
@@ -412,7 +426,7 @@ html:not(.js) :is(.sense,.graph){display:none}
 
   <section class="contact" id="contact">
     <div class="panel">
-      <canvas class="shot" id="dusk" aria-hidden="true"></canvas>
+      <div class="seat" aria-hidden="true"><div class="film" data-film="dusk" data-when="slim" data-len="7.6"><picture><source media="(max-width:900px) and (min-height:501px)" srcset="media/dusk-n.webp" type="image/webp"><img src="media/dusk-w.webp" alt="" loading="lazy" decoding="async"></picture></div></div>
       <div class="txt"><h2>Contact</h2><p>웨어러블 로봇, 로봇 액추에이터, 로봇 제어 관련 연구 연락을 환영합니다. 이메일로 연락 주시면 빠르게 답변드리겠습니다.</p></div>
       <a class="mail" href="mailto:ysa3468@ajou.ac.kr">ysa3468@ajou.ac.kr</a>
     </div>
@@ -434,6 +448,6 @@ html:not(.js) :is(.sense,.graph){display:none}
 })();
 </script>
 <script type="module" src="page.js"></script>
-<script type="module" src="scene.js" onerror="no3d()"></script>
+<script type="module" src="play.js"></script>
 </body>
 </html>
