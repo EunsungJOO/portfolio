@@ -1,7 +1,7 @@
 // 3D 화면의 도구: 카메라, 무대, 배경, 창, 모형 준비
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 import { calm, clamp, part, soft, mix } from './signal.js';
-import { M, USED, load, walker, textile, worn, tug, warmth } from './model.js';
+import { M, USED, load, walker, lifter, textile, worn, tug, warmth, lift, sense } from './model.js';
 export { THREE };
 export * from './signal.js';
 
@@ -135,8 +135,8 @@ const file = (n) => new URL('model/' + n + '.bin', import.meta.url).href;
 export async function robots({ blob = contact(), look = () => {} } = {}) {
   look(M); const [body, B] = await load(file('hero'));
   for (const m of B.userData.feet) blob(B, m.x, m.z + 0.06, 0.2, 0.4);
-  const A = await walker(body, blob);
-  return { M, A, B, tug, warmth, strip: (env, f) => textile(env, f), person: async (env) => worn((await load(file('person')))[0], env, glowMap()) };
+  const A = await walker(body, blob); await lifter(B, glowMap());
+  return { M, A, B, tug, warmth, lift, sense, strip: (env, f) => textile(env, f), person: async (env) => worn((await load(file('person')))[0], env, glowMap()) };
 }
 
 /* ---------- 센서를 확대해 보이는 원 ---------- */

@@ -46,7 +46,7 @@ function knit(m, period, amp, layer = false) {
 }
 knit(M.pants, 0.0065, 0.0005); knit(M.shorts, 0.0085, 0.0007); knit(M.vest, 0.007, 0.0006); knit(M.tee, 0.005, 0.0004); knit(M.web, 0.005, 0.0004); knit(M.strap, 0.0016, 0.00014); knit(M.sheath, 0.004, 0.0003); knit(M.patch, 0.004, 0.0003); knit(M.bag, 0.005, 0.0004); knit(M.sock, 0.004, 0.0004); knit(M.print, 0.0016, 0.00008, true);
 // 첫 화면의 두 로봇이 쓰는 재질: [뼈대를 따라 움직이는 부품, 가만히 있는 부품]. 셰이더가 서로 달라 둘 다 미리 만든다
-export const USED = ['shoe mid rubber pore print strap trim stitch lace dark steel anod black sock tape bead lead sheath tube web sma pants shorts', 'steel bag black red web dark skin tee vest pants carbon white rubber alu patch'].map((s) => s.split(' ').map((k) => M[k]));
+export const USED = ['shoe mid rubber pore print strap trim stitch lace dark steel anod black sock tape bead lead sheath tube web sma pants shorts skin white alu patch red', 'steel bag black red web dark skin tee vest pants carbon rubber'].map((s) => s.split(' ').map((k) => M[k]));
 const twin = (m) => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; };
 const add = (g, geo, mat, fn) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; if (fn) fn(m); g.add(m); return m; };
 const face = (m, p, x, y) => { const X = x.clone().normalize(), Z = V(0, 0, 0).crossVectors(X, y).normalize(), Y = V(0, 0, 0).crossVectors(Z, X); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); m.position.copy(p); };
@@ -177,6 +177,74 @@ export async function walker(A, blob) {
     soot.forEach((m, k) => { const c = r.pts.slice(k * 3, k * 3 + 3), y = Math.min(...c.map((v) => v.y)) + lift; m.position.set(c[1].x, 0.0006, (c[0].z + c[2].z) / 2); m.scale.setScalar(1 - 0.45 * clamp(y / 0.12)); m.visible = y < 0.09; });
   };
   return G;
+}
+
+/* ---------- 상지 외골격: 어깨 모터가 팔을 들어 올린다 ---------- */
+// 어깨 모터의 축과 양팔(오른쪽, 왼쪽)의 어깨, 팔꿈치, 손목. 서 있는 모형을 만들 때 쓴 값이다
+const AXLE = V(0, 1.4179, -0.0034), JOINT = [[[-0.2099, 1.4221, 0.0208], [-0.2666, 1.1736, 0.056], [-0.2385, 1.0081, 0.2678]], [[0.2098, 1.4219, 0.0166], [0.2652, 1.1708, 0.0253], [0.2511, 0.9157, 0.1131]]];
+// 팔 하나의 움직임 0~1. 두 팔이 번갈아 들고 내린다(7.6초). sense: 팔이 움직이기 조금 앞서 근육 센서가 켜진다. 설명용 움직임이다
+const ROUND = CYCLE * 2, turnOf = (t, i) => (t / ROUND + (i ? 0.5 : 0)) % 1;
+export const lift = (t, i) => { const u = turnOf(t, i); return ease(0.05, 0.25, u) * (1 - ease(0.3, 0.5, u)); }, sense = (t, i) => { const u = turnOf(t, i); return ease(0.005, 0.09, u) * (1 - ease(0.27, 0.4, u)); };
+// 이어진 삼각형끼리 한 부품으로 묶는다. 돌려주는 것: 점마다 부품 번호, 부품마다 가운데 자리
+function pieces(g) {
+  const P = g.attributes.position.array, n = P.length / 3, up = new Uint32Array(n), at = new Map(), x = g.index.array; for (let i = 0; i < n; i++) { const k = (Math.round((P[i * 3] + 1) * 2e4) * 65536 + Math.round(P[i * 3 + 1] * 2e4)) * 65536 + Math.round((P[i * 3 + 2] + 1) * 2e4), o = at.get(k); up[i] = o === undefined ? i : o; if (o === undefined) at.set(k, i); }
+  const top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }; for (let i = 0; i < x.length; i += 3) { const a = top(x[i]); up[top(x[i + 1])] = a; up[top(x[i + 2])] = top(a); }
+  const mid = new Map(), of = new Uint32Array(n); for (let i = 0; i < n; i++) { const r = of[i] = top(i); let c = mid.get(r); if (!c) mid.set(r, c = { p: V(0, 0, 0), n: 0 }); c.p.x += P[i * 3]; c.p.y += P[i * 3 + 1]; c.p.z += P[i * 3 + 2]; c.n++; }
+  for (const c of mid.values()) c.p.multiplyScalar(1 / c.n); return { of, mid };
+}
+export async function lifter(G, spark) {
+  const X = V(1, 0, 0), O = V(0, 0, 0), p = V(0, 0, 0), bones = [], inv = [];
+  const arms = JOINT.map((L) => { const [S, E, W] = L.map((q) => V(...q)), u = E.clone().sub(S).normalize(), f = W.clone().sub(E).normalize(); return { S, E, u, f, n: u.clone().add(f).normalize(), fold: V(0, 0, 0).crossVectors(u, f).normalize() }; });
+  for (let i = 0; i < 7; i++) { const b = new THREE.Bone(); b.matrixAutoUpdate = false; G.add(b); bones.push(b); inv.push(new THREE.Matrix4()); } // 0 몸, 이어서 팔마다 어깨(반만 돈다), 위팔, 아래팔
+  const skel = new THREE.Skeleton(bones, inv), list = G.children.filter((m) => m.isMesh && !m.userData.blob), own = (k) => list.find((m) => m.material === k);
+  // 살갗: 몸통은 0, 팔은 1로 두고 그 사이는 이웃한 점끼리 평균을 되풀이해 매끈하게 잇는다. 팔이 몸통 옆에 붙어 있어 거리로는 나눌 수 없으므로, 손에서부터 이어진 점만 팔로 본다
+  const skin = own(M.skin), P = skin.geometry.attributes.position, n = P.count, x = skin.geometry.index.array, w = new Float32Array(n), kind = new Uint8Array(n), CUT = 0.115; // kind: 1 팔, 2 몸통
+  const down = new Float32Array(n), who = new Uint8Array(n); for (let i = 0; i < n; i++) { p.fromBufferAttribute(P, i); who[i] = p.x < 0 ? 0 : 1; const a = arms[who[i]]; down[i] = O.subVectors(p, a.S).dot(a.u); if (O.subVectors(p, a.E).dot(a.f) > 0.18 && O.length() < 0.5 && p.y > 0.7 && Math.abs(p.x) > 0.18) kind[i] = 1; }
+  for (let more = true; more;) { more = false; for (let i = 0; i < x.length; i += 3) { const a = x[i], b = x[i + 1], c = x[i + 2]; if (!(kind[a] || kind[b] || kind[c])) continue; for (const k of [a, b, c]) if (!kind[k] && down[k] > CUT) { kind[k] = 1; more = true; } } }
+  for (let i = 0; i < n; i++) { const X0 = Math.abs(P.getX(i)); if (kind[i]) w[i] = 1; else if (X0 < 0.13 || down[i] > CUT || P.getY(i) > 1.53) kind[i] = 2; else w[i] = ease(0.13, 0.25, X0); }
+  await tick();
+  const edge = []; for (let i = 0; i < x.length; i += 3) for (let k = 0; k < 3; k++) { const a = x[i + k], b = x[i + (k + 1) % 3]; if (!kind[a] || !kind[b]) edge.push(a, b); }
+  const sum = new Float32Array(n), num = new Float32Array(n); for (let r = 0; r < 60; r++) { sum.fill(0); num.fill(0); for (let i = 0; i < edge.length; i += 2) { const a = edge[i], b = edge[i + 1]; sum[a] += w[b]; num[a]++; sum[b] += w[a]; num[b]++; } for (let i = 0; i < n; i++) if (!kind[i] && num[i]) w[i] = sum[i] / num[i]; }
+  await tick();
+  const near = (q) => { let d = 1e9, k = 0; for (let i = 0; i < n; i++) { if (who[i] !== (q.x < 0 ? 0 : 1) || down[i] > 0.12) continue; const e = (P.getX(i) - q.x) ** 2 + (P.getY(i) - q.y) ** 2 + (P.getZ(i) - q.z) ** 2; if (e < d) { d = e; k = i; } } return w[k]; };
+  // h: 팔을 따라가는 정도, e: 그중 아래팔을 따라가는 정도
+  const put = (I, W, i, k, h, e) => { const b = 1 + k * 3, o = i * 4; I[o] = 0; I[o + 1] = b; I[o + 2] = b + 1; I[o + 3] = b + 2; W[o] = Math.max(0, 1 - 2 * h); W[o + 1] = h < 0.5 ? 2 * h : 2 - 2 * h; const u = Math.max(0, 2 * h - 1); W[o + 2] = u * (1 - e); W[o + 3] = u * e; };
+  for (const m of list) {
+    m.updateMatrix(); const g = m.geometry, q = m.material, N = g.attributes.position.count, I = new Float32Array(N * 4), W = new Float32Array(N * 4); let moves = false;
+    if (q === M.skin) { moves = true; for (let i = 0; i < N; i++) { p.fromBufferAttribute(P, i); const a = arms[who[i]]; put(I, W, i, who[i], w[i], kind[i] === 1 ? ease(-0.045, 0.045, p.sub(a.E).dot(a.n)) : 0); } }
+    else if (![M.pants, M.carbon, M.black, M.rubber, M.web].includes(q)) {
+      const { of, mid } = pieces(g), rule = new Map();
+      for (const [r, c] of mid) {
+        const v = c.p, k = v.x < 0 ? 0 : 1, a = arms[k], far = Math.abs(v.x), high = v.y > 1.385; // 어깨 높이의 부품은 등 프레임과 모터이고, 가장 바깥의 덮개만 팔과 함께 돈다
+        if (far < 0.2 || (high && far < 0.352 && q !== M.red && q !== M.patch)) rule.set(r, [k, 0, 0]);
+        else if (high && q === M.patch) rule.set(r, [k, -1, 0]); // 어깨 테이프는 점마다 바로 아래 살갗을 따른다
+        else rule.set(r, [k, high && q === M.red ? near(v) : 1, O.subVectors(v, a.E).dot(a.f) > 0.02 ? 1 : 0]);
+      }
+      for (let i = 0; i < N; i++) { const [k, h, e] = rule.get(of[i]); if (h) moves = true; put(I, W, i, k, h < 0 ? near(p.fromBufferAttribute(g.attributes.position, i)) : h, e); }
+    }
+    await tick(); if (!moves) continue;
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
+    const s = new THREE.SkinnedMesh(g, q); s.castShadow = m.castShadow; s.receiveShadow = m.receiveShadow; s.renderOrder = m.renderOrder; s.frustumCulled = false; G.remove(m); G.add(s); s.bind(skel, new THREE.Matrix4());
+  }
+  // 근육 센서의 빛. 자리마다 위팔 앞, 위팔 뒤, 아래팔, 어깨 앞
+  const glow = G.userData.marks.map((v, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: spark, transparent: true, depthWrite: false, toneMapped: false, opacity: 0 })); s.position.copy(v); bones[1 + (i >> 2) * 3 + (i % 4 === 2 ? 2 : 1)].add(s); return s; });
+  // 이름표가 가리키는 자리(오른팔). 위팔 앞의 센서는 팔을 따라간다
+  const seat = G.userData.marks[0].clone(), hold = G.userData.anchors = { motor: V(-0.3615, 1.4179, -0.0034), fmg: seat.clone() };
+  // 팔이 도는 각도: 어깨 모터를 가운데로 하는 부채꼴이 팔을 든 만큼 펼쳐진다. 상지 구역에서만 보인다
+  const HIGH = [60, 66], FOLD = [-8, 22], N = 72, A0 = -74, R0 = 0.4, dial = G.userData.dial = new THREE.Group(), line = (r0, r1, a, n, o, c = '#343836') => { const g = new THREE.RingGeometry(r0, r1, n, 1, 0, a * RAD), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); m.renderOrder = 3; m.rotation.z = A0 * RAD; dial.add(m); return m; };
+  dial.position.set(-0.352, AXLE.y, AXLE.z); dial.rotation.set(0, -Math.PI / 2, 0); dial.visible = false; G.add(dial); // 면의 x축이 앞, y축이 위
+  const swept = [line(0.062, R0, HIGH[0], N, 0.34, '#fff'), line(R0 - 0.0012, R0 + 0.0012, HIGH[0], N, 0.9)]; line(0.062, R0, 0.35, 1, 0.9); for (let i = 1; i <= 6; i++) line(R0, R0 + (i % 3 ? 0.011 : 0.022), 0.35, 1, 0.55).rotation.z += HIGH[0] * i / 6 * RAD;
+  // 앞이나 뒤에서 보면 부채꼴이 실처럼 얇아지므로 옆모습일 때만 보인다. 눈금은 팔이 지나간 것만 나타난다. yaw: 몸이 돌아간 각도(라디안)
+  let up = 0; const deep = dial.children.map((m) => m.material.opacity); dial.userData.face = (yaw) => { const f = ease(0.35, 0.75, Math.abs(Math.sin(yaw))); dial.visible = f > 0.01 && up > 0.004; dial.children.forEach((m, i) => { const at = Math.max(0, i - 2) / 6; m.material.opacity = deep[i] * f * (i < 2 ? 1 : ease(at - 0.05, at + 0.01, up)); }); };
+  const spin = (c, axis, a) => { const m = new THREE.Matrix4().makeRotationAxis(axis, a * RAD); return m.setPosition(p.copy(c).applyMatrix4(m).negate().add(c)); }; // c를 지나는 축으로 a도 돌린다
+  // k: 팔마다 든 정도 0~1, f: 팔마다 센서가 켜진 정도 0~1. 0이면 서 있는 모형 그대로다
+  G.userData.raise = (k, f = [0, 0]) => {
+    up = k[0]; bones[0].matrix.identity();
+    arms.forEach((a, i) => { const u = spin(AXLE, X, -HIGH[i] * k[i]); bones[1 + i * 3].matrix.copy(spin(AXLE, X, -HIGH[i] * k[i] / 2)); bones[2 + i * 3].matrix.copy(u); bones[3 + i * 3].matrix.copy(u).multiply(spin(a.E, a.fold, FOLD[i] * k[i])); });
+    for (const b of bones) b.matrixWorldNeedsUpdate = true; hold.fmg.copy(seat).applyMatrix4(bones[2].matrix); for (const m of swept) m.geometry.setDrawRange(0, Math.round(N * k[0]) * 6);
+    glow.forEach((s, i) => { const v = f[i >> 2] * [1, 0.35, 0.6, 0.9][i % 4]; s.material.opacity = 0.8 * v; s.scale.setScalar(0.045 + 0.045 * v); s.visible = v > 0.01; });
+  };
+  G.userData.raise([0, 0]); return G;
 }
 
 /* ---------- 인공 근섬유 확대: SMA 와이어가 든 PTFE 튜브를 품은 검은 천 띠 ---------- */
