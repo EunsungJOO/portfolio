@@ -9,25 +9,33 @@ const media = (n) => new URL('media/' + n, import.meta.url).href;
 const when = { tall: matchMedia('(max-aspect-ratio:5/6)'), slim: matchMedia('(max-width:900px) and (min-height:501px)'), phone: matchMedia('(max-width:620px)') };
 
 /* ---------- 영상 ---------- */
+// 영상 두 개가 한 화면에 함께 보이면 브라우저가 화면 전체를 초당 30장으로 낮춘다. 그래서 첫 화면 아래의 영상은 숨겨 두고, 새 장면이 나올 때마다 캔버스(.pane)에 옮겨 그린다
 class Film {
-  constructor(el) { this.el = el; this.id = el.dataset.film; this.fit = when[el.dataset.when] || null; this.len = +el.dataset.len; this.video = null; this.on = this.live = this.dead = false; this.nth = 0; this.each = null; }
+  constructor(el) { this.el = el; this.id = el.dataset.film; this.fit = when[el.dataset.when] || null; this.len = +el.dataset.len; this.video = this.pane = null; this.solo = !!el.closest('.stage'); this.on = this.live = this.dead = false; this.nth = 0; this.each = null; }
   get kind() { return this.fit ? this.fit.matches ? '-n' : '-w' : ''; }
   prepare(force) {
     if (this.video || still && !force) return; const v = this.video = document.createElement('video');
     v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'auto'; v.tabIndex = -1; v.setAttribute('aria-hidden', 'true'); v.disableRemotePlayback = true;
-    v.src = media(`${this.id}${this.kind}.mp4`); v.addEventListener('error', () => { this.dead = true; }); this.el.append(v);
+    v.src = media(`${this.id}${this.kind}.mp4`); v.addEventListener('error', () => { this.dead = true; });
+    if (!this.solo) { v.className = 'src'; this.pane = document.createElement('canvas'); this.pane.className = 'pane'; this.el.append(this.pane); for (const k of ['loadeddata', 'seeked']) v.addEventListener(k, () => this.paint()); if (v.requestVideoFrameCallback) v.addEventListener('seeking', () => v.requestVideoFrameCallback(() => this.paint())); }
+    this.el.append(v);
+  }
+  get side() { return this.id !== 'sensor' ? 0 : this.kind === '-n' ? 440 : 560; } // 센서 영상의 오른쪽에 붙여 둔 단면 그림의 너비
+  paint() {
+    const v = this.video, c = this.pane; if (!c || !v || v.readyState < 2) return; const w = v.videoWidth - this.side, h = v.videoHeight;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; this.pen = c.getContext('2d', { alpha: false }); } this.pen.drawImage(v, 0, 0, w, h, 0, 0, w, h);
   }
   time() { return this.video && this.live ? this.video.currentTime % this.len : 0; }
   play() {
     if (this.on) return; this.on = true; this.prepare(); const v = this.video, n = ++this.nth; if (!v) return;
     const p = v.play(); if (p) p.then(() => { this.dead = false; }, (e) => { if (e.name === 'NotAllowedError') this.dead = true; }); // 절전 상태의 휴대폰에서는 재생이 막힐 수 있다. 그때는 그림이 남는다
-    const next = (_, m) => { if (n !== this.nth) return; if (!this.live && !v.seeking) { this.live = true; this.el.classList.add('live'); } if (this.each) this.each(m ? m.mediaTime % this.len : v.currentTime % this.len); wait(); }, wait = v.requestVideoFrameCallback ? () => v.requestVideoFrameCallback(next) : () => requestAnimationFrame(next); wait();
+    const next = (_, m) => { if (n !== this.nth) return; this.paint(); if (!this.live && !v.seeking) { this.live = true; this.el.classList.add('live'); } if (this.each) this.each(m ? m.mediaTime % this.len : v.currentTime % this.len); wait(); }, wait = v.requestVideoFrameCallback ? () => v.requestVideoFrameCallback(next) : () => requestAnimationFrame(next); wait();
   }
   pause() { if (!this.on) return; this.on = false; this.nth++; if (this.video) this.video.pause(); }
   // 처음 자세로 되돌린다. 영상을 숨겨 밑에 있는 그림(처음 한 장)이 보이게 한다
   rewind() { this.pause(); this.live = false; this.el.classList.remove('live'); if (this.video && this.video.readyState && this.video.currentTime) this.video.currentTime = 0; }
   // 창 모양이 바뀌어 다른 영상을 써야 할 때
-  reset() { const on = this.on, had = this.video; this.rewind(); if (had) { had.removeAttribute('src'); had.load(); had.remove(); this.video = null; } if (on) this.play(); }
+  reset() { const on = this.on, had = this.video; this.rewind(); if (had) { had.removeAttribute('src'); had.load(); had.remove(); if (this.pane) this.pane.remove(); this.video = this.pane = null; } if (on) this.play(); }
 }
 const films = Object.fromEntries($$('.film').map((e) => [e.dataset.film, new Film(e)])), hall = ['s0', 's1', 's2', 's3'].map((k) => films[k]), others = Object.values(films).filter((f) => !hall.includes(f));
 
@@ -166,7 +174,7 @@ function tether(t) {
   const line = (s) => { const c = Math.cos(d + s), e = Math.sin(d + s); return `M${(cx + c * R).toFixed(1)} ${(cy + e * R).toFixed(1)}L${(X + c * m).toFixed(1)} ${(Y + e * m).toFixed(1)}`; };
   twine.setAttribute('d', line(g) + line(-g)); knot.setAttribute('cx', X.toFixed(1)); knot.setAttribute('cy', Y.toFixed(1)); knot.setAttribute('r', m.toFixed(1));
 }
-films.sensor.each = (t) => { const v = films.sensor.video, n = films.sensor.kind === '-n' ? 440 : 560; if (eye.width !== n) eye.width = eye.height = n; dip.drawImage(v, v.videoWidth - n, 0, n, n, 0, 0, n, n); eye.parentNode.classList.add('live'); tether(t); };
+films.sensor.each = (t) => { const v = films.sensor.video, n = films.sensor.side; if (eye.width !== n) eye.width = eye.height = n; dip.drawImage(v, v.videoWidth - n, 0, n, n, 0, 0, n, n); eye.parentNode.classList.add('live'); tether(t); };
 clock.sense = () => still || films.sensor.dead ? null : phase(films.sensor.time());
 
 /* ---------- 받는 순서와 재생 ---------- */

@@ -62,9 +62,11 @@ svg,canvas{display:block}
    --W·--H: 그림이 담은 넓이(화면 높이에 담는 길이가 1), --a: 이보다 좁은 창에서는 조금 작게 보인다, --fx·--fy: 바라보는 점이 놓이는 자리. film_v3.js와 같은 값이다 */
 .seat{position:absolute;inset:0;z-index:-1;container-type:size}
 .film{position:absolute;--s:min(100cqh,calc(100cqw / var(--a)));--w:max(calc(var(--W) * var(--s)),100cqw,calc(100cqh * var(--W) / var(--H)));width:var(--w);height:calc(var(--w) * var(--H) / var(--W));left:calc((100cqw - var(--w)) * var(--fx));top:calc((100cqh - var(--w) * var(--H) / var(--W)) * var(--fy))}
-.film img,.film video{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none}
-.film video{opacity:0;transition:opacity .25s}.film.live video{opacity:1}.film .turn{position:absolute;z-index:1;opacity:0;transition:opacity .2s}.film .turn.on{opacity:1}
-@supports not (width:1cqw){.film{inset:0;width:100%;height:100%}.film :is(img,video){object-fit:cover}}
+.film :is(img,video,.pane){position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none}
+.film :is(video,.pane){opacity:0;transition:opacity .25s}.film.live :is(video,.pane){opacity:1}
+.film .src,.film.live .src{inset:0 auto auto 0;width:2px;height:2px;opacity:.01} /* 첫 화면 아래의 영상은 숨겨 두고 .pane에 옮겨 그린다(play.js) */
+.film .turn{position:absolute;z-index:1;opacity:0;transition:opacity .2s}.film .turn.on{opacity:1}
+@supports not (width:1cqw){.film{inset:0;width:100%;height:100%}.film :is(img,video,.pane){object-fit:cover}}
 .btn{display:inline-flex;align-items:center;gap:12px;min-height:56px;padding:0 28px;border-radius:99px;background:var(--ink);color:#fff;font-size:17px;font-weight:600;transition:background .25s}
 .btn svg{width:17px;height:17px;transition:transform .4s var(--ease)}
 .btn:hover{background:#1f2220}.btn:hover svg{transform:translateY(3px)}
@@ -163,7 +165,6 @@ h1{font-size:var(--t1);font-weight:650;line-height:1.26;letter-spacing:-.035em}
 /* 사람은 신호 카드 위의 빈자리에 맞추고, 그림은 카드 뒤까지 이어진다. 왼쪽 위의 원은 센서를 확대한 단면이다 */
 .view{position:relative;flex:1 1 0;min-height:0;container-type:size}
 .view .film{--m:calc(100cqh / 1.2);--w:max(calc(2.65 * var(--m)),100cqw);height:calc(var(--w) * 1.83 / 2.65);left:calc(57cqw - var(--w) * .566);top:calc(58cqh - var(--w) * .71 / 2.65);overflow:hidden}
-.view .film video{right:auto;width:calc(100% * 2256 / 1696)} /* 영상의 오른쪽에는 단면이 붙어 있다 */
 .lens{position:absolute;left:max(24px,5cqw);top:max(24px,5cqw);width:calc(2 * min(21cqw,27cqh));aspect-ratio:1;border-radius:50%;overflow:hidden;background:#3a5063}
 .lens :is(img,canvas){position:absolute;inset:0;width:100%;height:100%}.lens canvas{opacity:0}.lens.live canvas{opacity:1}.lens::after{content:"";position:absolute;inset:-1px;border:3.5px solid #fff;border-radius:50%}
 .tie{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:#fff}.tie path{stroke-opacity:.6;stroke-width:1.75}.tie circle{stroke-width:2.5}
@@ -246,7 +247,7 @@ html:not(.js) :is(.tag,.pin,.fade,.sense,.graph,.tie){display:none}
   .w3 .film{--W:1.2}
 }
 @media (max-width:620px){
-  .view .film{--w:max(calc(1.76 * var(--m)),100cqw);height:calc(var(--w) * 1.87 / 1.76);left:calc(62cqw - var(--w) * .568);top:calc(58cqh - var(--w) * .71 / 1.76)}.view .film video{width:calc(100% * 1532 / 1092)}
+  .view .film{--w:max(calc(1.76 * var(--m)),100cqw);height:calc(var(--w) * 1.87 / 1.76);left:calc(62cqw - var(--w) * .568);top:calc(58cqh - var(--w) * .71 / 1.76)}
   h1{font-size:min(32px,8vw)}
   .top .in{padding:0 8px 0 20px}
   .js .tog{display:flex;align-items:center;height:48px;padding:0 14px;border:0;background:none;color:inherit;font:600 16px/1 var(--font);cursor:pointer;position:relative;z-index:2}
