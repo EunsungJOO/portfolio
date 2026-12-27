@@ -51,8 +51,7 @@ svg,canvas{display:block}
 /* 머리글 */
 .top{position:fixed;inset:0 0 auto;z-index:50;background:rgba(247,247,247,.9);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .top .in{display:flex;align-items:center;justify-content:space-between;gap:24px;height:72px;padding:0 calc(var(--pad) * .5 + 8px)}
-.name{font-size:18px;white-space:nowrap}
-.name b{font-weight:750}
+.name{display:flex;align-items:center;height:44px;font-size:20px;font-weight:750;letter-spacing:-.025em;white-space:nowrap}
 .menu{display:flex;align-items:center;gap:4px}
 .menu a{display:flex;align-items:center;height:44px;padding:0 16px;border-radius:99px;font-size:16px;font-weight:550;transition:background .25s}
 .menu a:hover{background:rgba(52,56,54,.07)}
@@ -83,7 +82,11 @@ svg,canvas{display:block}
 .say.r{left:auto;right:calc(var(--pad) - 12px)}
 .say.h{top:clamp(40px,11vh,110px);bottom:auto;max-width:none}
 h1{font-size:var(--t1);font-weight:650;line-height:1.26;letter-spacing:-.035em}
-.go{position:absolute;left:calc(var(--pad) - 12px);bottom:clamp(28px,6vh,64px)}
+/* 처음 열 때 글이 한 줄씩 올라온다 */
+.ln{display:block;overflow:hidden;margin:-.08em 0 -.16em;padding:.08em 0 .16em}.ln>span{display:block;animation:rise .95s var(--ease) backwards}.ln+.ln>span{animation-delay:.09s}
+@keyframes rise{from{transform:translateY(112%)}}
+.go{position:absolute;left:calc(var(--pad) - 12px);bottom:clamp(28px,6vh,64px);animation:come .8s .35s var(--ease) backwards}
+@keyframes come{from{opacity:0;transform:translateY(16px)}}
 .say h2{font-size:var(--t1);font-weight:650;line-height:1.22;letter-spacing:-.035em}
 .say p{margin-top:14px;font-size:var(--t3);font-weight:500;line-height:1.55;letter-spacing:-.02em}
 .js .fade{opacity:0;visibility:hidden}
@@ -95,8 +98,10 @@ h1{font-size:var(--t1);font-weight:650;line-height:1.26;letter-spacing:-.035em}
 .pin::before{content:"";position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--ink)}
 .pin::after{content:"";position:absolute;top:-1px;left:9px;width:var(--w,72px);height:2px;background:var(--ink)}
 .pin span{position:absolute;top:0;left:calc(var(--w,72px) + 20px);transform:translateY(-50%)}
-.pin.l::after{left:auto;right:9px}
-.pin.l span{left:auto;right:calc(var(--w,72px) + 20px)}
+/* 움직이는 부품을 따라가는 이름표: 이름은 제자리에 있고 선만 움직인다. on: 센서가 켜지거나 모터가 도는 동안 */
+.pin.c::after{transform:rotate(var(--a,0rad));transform-origin:-9px 50%}
+.pin.c span{left:0;transform:translate(calc(var(--x,0px) + 8px),calc(var(--y,0px) - 50%))}
+.pin.c::before{transition:background .25s,box-shadow .25s}.pin.c.on::before{background:var(--heat);box-shadow:0 0 0 2px #fff,0 0 0 7px rgba(212,58,22,.24)}
 
 /* 구역 */
 .sec{padding:clamp(88px,15vh,160px) var(--pad) 0}
@@ -120,7 +125,14 @@ h1{font-size:var(--t1);font-weight:650;line-height:1.26;letter-spacing:-.035em}
 .work h3+p{margin-top:16px;text-wrap:pretty}
 .w1{height:min(88svh,860px);min-height:600px;background:var(--ankle)}
 .w1 .txt{position:absolute;left:calc(var(--pad) - 12px);top:clamp(40px,9vh,92px);bottom:clamp(28px,6vh,64px);width:min(50%,620px);display:flex;flex-direction:column;justify-content:space-between}
-.w1 h3{font-size:var(--t1);line-height:1.24}.w1 h3+p{max-width:29em}
+.w1 h3{font-size:var(--t1);line-height:1.24}
+.w1 h3+p,.u1 h3+p{max-width:29em;font-size:clamp(17px,1.42vw,21px);line-height:1.6;letter-spacing:-.018em}
+/* 끌어서 돌려 볼 수 있는 화면 */
+.grab{cursor:grab;touch-action:pan-y}.grab.held{cursor:grabbing;user-select:none;-webkit-user-select:none}
+.grab .txt{pointer-events:none}.grab .txt>*{pointer-events:auto;cursor:auto}
+.hint{position:absolute;bottom:clamp(28px,6vh,64px);display:none;align-items:center;gap:10px;height:44px;padding:0 18px;border-radius:99px;background:rgba(255,255,255,.62);font-size:15px;font-weight:600;letter-spacing:-.02em;pointer-events:none;transition:opacity .5s}
+.hint svg{width:20px;height:17px}.grab .shot.on~.hint{display:flex}.grab.used .hint{opacity:0}
+.w1 .hint{right:calc(var(--pad) - 12px)}.u1 .hint{left:calc(var(--pad) - 12px)}
 .w2{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:clamp(28px,4.6vw,72px);padding:clamp(56px,10vh,104px) 0 clamp(56px,10vh,104px) calc(var(--pad) - 12px)}
 .w2 .txt{display:flex;flex-direction:column;justify-content:space-between;gap:36px;padding:8px 0}
 .steps{display:grid;gap:20px}
@@ -140,12 +152,17 @@ h1{font-size:var(--t1);font-weight:650;line-height:1.26;letter-spacing:-.035em}
 .graph text{font:550 15px/1 var(--font);letter-spacing:-.02em;fill:var(--ink)}
 .graph .step{fill:#505751;transition:fill .2s}.graph .step.on{fill:#a92a0c;font-weight:750}.graph .num{font-size:14px}.graph .dim{font-weight:650}
 .w3 .panel{height:min(62svh,600px);min-height:380px;background:var(--ankle)}
-.w3 .txt,.pair .txt{padding:clamp(24px,4vh,36px) calc(var(--pad) - 12px) 0}
-.w3 .txt{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:12px clamp(28px,4.6vw,72px)}
+.w3 .txt{padding:clamp(24px,4vh,36px) calc(var(--pad) - 12px) 0;display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:12px clamp(28px,4.6vw,72px)}
 .w3 h3+p{margin-top:.35em;max-width:36em}
-.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(56px,9vh,88px) 12px;margin-top:clamp(64px,12vh,120px)}
-.pair .panel{height:min(92svh,820px);min-height:620px;background:var(--upper)}
-.pair .txt{padding-right:clamp(16px,3vw,44px)}
+/* 상지: 넓은 화면에서 팔을 드는 모습을 먼저 보이고, 이어서 센서를 확대한다 */
+.u1{height:min(82svh,780px);min-height:580px;margin-top:clamp(88px,15vh,152px);background:var(--upper)}
+.u1 .txt{position:absolute;right:calc(var(--pad) - 12px);top:clamp(40px,9vh,92px);bottom:clamp(28px,6vh,64px);width:min(39%,500px);display:flex;flex-direction:column;justify-content:space-between}
+.u2{grid-template-columns:minmax(0,7fr) minmax(0,4fr);padding:clamp(56px,10vh,104px) calc(var(--pad) - 12px) 0 0}
+.u2 .txt{order:2}
+.fmg{height:min(84svh,780px);min-height:600px;background:var(--upper)}
+.notes{display:grid;gap:24px}
+.notes div{padding-top:20px;border-top:1px solid var(--rule)}
+.notes dt{font-weight:700}.notes dd{margin-top:4px;color:var(--soft);text-wrap:pretty}
 .sense{position:absolute;left:clamp(14px,1.5vw,24px);right:clamp(14px,1.5vw,24px);bottom:clamp(14px,1.5vw,24px);display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;padding:18px 22px 18px;border-radius:calc(var(--r) * .55);background:#fff;font-size:15px;font-weight:600;line-height:1.4}
 .sense .tr{position:relative;height:clamp(44px,7vh,62px);margin-top:4px}
 .sense svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
@@ -174,6 +191,7 @@ a.pub:hover{background:#eef1ea}a.pub:hover .out{background:var(--ink);color:#fff
 .pats b{font-weight:600;text-wrap:balance}.pats span,.pats i{font-style:normal;color:var(--soft)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:clamp(28px,5vh,52px)}
 .two li{display:flex;flex-direction:column;gap:clamp(28px,6vh,60px);justify-content:space-between;padding:clamp(24px,2.8vw,38px);border-radius:var(--r2);background:var(--card)}
+.two li{background:var(--bright)}.two li+li{background:#e8ebe4}
 .two time{font-size:var(--t2);font-weight:600;line-height:1.2;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .two strong{display:block;font-size:var(--t3);font-weight:650;line-height:1.46;letter-spacing:-.022em;text-wrap:pretty}
 .two p{margin-top:10px;font-size:var(--t5);color:var(--soft)}
@@ -191,18 +209,17 @@ a.pub:hover{background:#eef1ea}a.pub:hover .out{background:var(--ink);color:#fff
 
 /* 3D를 쓸 수 없는 기기: 같은 장면의 그림을 보인다 */
 .no3d .hero,html:not(.js) .hero{height:auto}.no3d .stage,html:not(.js) .stage{position:relative;top:0}
-:is(.no3d,html:not(.js)) :is(.shot,.tag,.pin,.fade){display:none}
+:is(.no3d,html:not(.js)) :is(.shot,.tag,.pin,.fade){display:none}.no3d .hint{display:none!important}
 .no3d .w1,html:not(.js) .w1{background:var(--ankle) url(../3d/model/robot.webp) 72% 50%/cover}
 .no3d .legs,html:not(.js) .legs{background:url(../3d/model/legs.webp) 50% 50%/cover}
 :is(.no3d .w3,.w3.no3d) .panel,html:not(.js) .w3 .panel{background:var(--ankle) url(../3d/model/sma.webp) 50% 50%/cover}
-.no3d .exo,html:not(.js) .exo{background:var(--upper) url(../3d/model/exo.webp) 50% 40%/cover}
+.no3d .u1::before,html:not(.js) .u1::before{content:"";position:absolute;inset:0 46% 0 0;background:url(../3d/model/exo.webp) 50% 18%/cover;-webkit-mask-image:linear-gradient(90deg,#000 72%,transparent);mask-image:linear-gradient(90deg,#000 72%,transparent)}
 .no3d .fmg,html:not(.js) .fmg{background:var(--upper) url(../3d/model/sensor.webp) 50% 0/100% auto no-repeat}
 .no3d .contact .panel,html:not(.js) .contact .panel{background:#e2cdb4 url(../3d/model/dusk.webp) 75% 50%/cover}
 html:not(.js) :is(.sense,.graph){display:none}
 
 @media (max-width:1100px){.pub{grid-template-columns:clamp(76px,9vw,132px) minmax(0,1fr)}.pub .out{grid-column:2;justify-self:start;margin-top:8px}}
 @media (max-width:900px){
-  .name span{display:none}
   .hero{padding-top:64px}.top .in{height:60px}.stage{top:64px;height:calc(100svh - 76px)}
   .say{max-width:none;right:calc(var(--pad) - 12px)}.say.r{left:calc(var(--pad) - 12px)}
   .say.h{top:28px}.go{bottom:24px}
@@ -211,7 +228,11 @@ html:not(.js) :is(.sense,.graph){display:none}
   .no3d .w1 .txt,html:not(.js) .w1 .txt{position:relative;inset:auto;padding:32px calc(var(--pad) - 12px) 20px}
   .no3d .w1::after,html:not(.js) .w1::after{content:"";display:block;aspect-ratio:1;background:url(../3d/model/robot.webp) 72% 50%/cover}
   .no3d .contact .panel,html:not(.js) .contact .panel{background:#e2cdb4}
-  .about .cols,.w2,.w3 .txt,.pair,.two{grid-template-columns:minmax(0,1fr)}
+  .no3d .u1::before,html:not(.js) .u1::before{inset:44% 0 0;-webkit-mask-image:linear-gradient(transparent,#000 24%);mask-image:linear-gradient(transparent,#000 24%)}
+  .about .cols,.w2,.w3 .txt,.two{grid-template-columns:minmax(0,1fr)}
+  .u1{height:min(92svh,820px)}.u1 .txt{left:calc(var(--pad) - 12px);width:auto;top:32px;bottom:auto;gap:14px;justify-content:flex-start}
+  .u2{padding-right:0}.u2 .txt{order:0}
+  .w1 .hint,.u1 .hint{left:50%;right:auto;bottom:20px;transform:translateX(-50%);height:40px;white-space:nowrap}
   .w1{height:min(92svh,820px)}
   .w1 .txt,.contact .txt{width:auto;right:calc(var(--pad) - 12px)}
   .w1 .txt{top:32px;bottom:auto;gap:14px;justify-content:flex-start}
@@ -221,7 +242,6 @@ html:not(.js) :is(.sense,.graph){display:none}
 @media (max-width:620px){
   h1{font-size:min(32px,8vw)}
   .top .in{padding:0 8px 0 20px}
-  .name span{display:none}
   .js .tog{display:flex;align-items:center;height:48px;padding:0 14px;border:0;background:none;color:inherit;font:600 16px/1 var(--font);cursor:pointer;position:relative;z-index:2}
   .name{position:relative;z-index:2}
   .js .menu{position:fixed;inset:0;height:100dvh;flex-direction:column;align-items:stretch;justify-content:safe center;overflow-y:auto;overscroll-behavior:contain;gap:4px;padding:70px 12px 24px;background:var(--bg);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
@@ -238,7 +258,7 @@ html:not(.js) :is(.sense,.graph){display:none}
   .pub,.pats li{grid-template-columns:minmax(0,1fr)}.pub .out{grid-column:1}
   .pats li{grid-template-columns:52px minmax(0,1fr) auto;gap:10px}
   .sense{gap:2px 16px;padding:14px 16px}
-  .pair .panel{min-height:600px;height:min(86svh,720px)}
+  .fmg{min-height:600px;height:min(86svh,720px)}
 }
 @media (min-width:621px) and (max-width:720px){.menu{gap:0}.menu a{padding:0 10px}.menu a.end{margin-left:4px;padding:0 14px}}
 @media (min-width:901px) and (max-width:1000px){.facts div{grid-template-columns:minmax(0,1fr);gap:2px}}
@@ -248,9 +268,10 @@ html:not(.js) :is(.sense,.graph){display:none}
 @media (max-width:620px) and (max-height:596px){.stage{min-height:200px}}
 @media (max-height:607px) and (min-width:621px){.stage{min-height:200px}.w1{min-height:300px}.say.h{top:24px}}
 @media (max-height:559px) and (min-width:621px) and (max-width:960px){.tag{display:none}h1,.say h2{font-size:28px}}
-@media (max-height:500px) and (min-width:621px){.w1 .txt,.contact .txt{right:auto;width:50%}.w1 h3,.contact h2{font-size:28px}.contact .txt{top:24px}.contact p{font-size:17px}.gaitbox{min-height:440px}.pair .panel{min-height:480px}.say.r{left:auto;right:calc(var(--pad) - 12px)}}
+@media (max-height:500px) and (min-width:621px){.w1 .txt,.contact .txt{right:auto;width:50%}.w1 h3,.contact h2{font-size:28px}.contact .txt{top:24px}.contact p{font-size:17px}.gaitbox{min-height:440px}.fmg{min-height:480px}.u1{min-height:300px}.u1 h3{font-size:21px}.u1 .txt{left:auto;top:28px;width:min(48%,400px)}.u1 h3+p{font-size:16px}.say.r{left:auto;right:calc(var(--pad) - 12px)}
+  .w1 .hint{left:auto;right:calc(var(--pad) - 12px);transform:none}.u1 .hint{left:auto;right:calc(var(--pad) - 12px);transform:none}}
 @media (max-width:620px){html:not(.js) .menu{overflow-x:auto}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01s!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}}
 @media print{.stage{container-type:normal}.still,.top,.shot,.tag,.pin,.go,.fade,.sense,.gaitbox{display:none!important}.hero,.stage,.panel{height:auto!important;min-height:0!important;position:static!important}.txt,.say,.mail{position:static!important;width:auto!important}}
 </style>
 </head>
@@ -258,7 +279,7 @@ html:not(.js) :is(.sense,.graph){display:none}
 <a class="skip" href="#about">본문으로 건너뛰기</a>
 <header class="top" id="top">
   <div class="in">
-    <a class="name" href="#home"><b>Eunsung Joo</b> <span>Wearable Robot</span></a>
+    <a class="name" href="#home">Eunsung Joo</a>
     <button class="tog" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
     <nav class="menu" id="menu" aria-label="주요 메뉴">
       <a href="#about">About</a>
@@ -275,7 +296,7 @@ html:not(.js) :is(.sense,.graph){display:none}
     <div class="stage panel">
       <picture class="still"><source media="(max-aspect-ratio:24/25),(max-aspect-ratio:6/5) and (max-width:900px) and (min-height:501px)" srcset="../3d/model/open-tall.webp" type="image/webp"><img src="../3d/model/open-wide.webp" alt="햇빛이 드는 방에 선 마네킹 두 개. 하나는 발목 보조 소프트 웨어러블 로봇을, 다른 하나는 상지 외골격 로봇을 착용했다." fetchpriority="high"></picture>
       <canvas class="shot" id="hero" aria-hidden="true"></canvas>
-      <div class="say h s0"><h1>발목과 상지를 보조하는<br><span class="nb">웨어러블 로봇을 연구합니다.</span></h1></div>
+      <div class="say h s0"><h1><span class="ln"><span>발목과 상지를 보조하는</span></span> <span class="ln"><span class="nb">웨어러블 로봇을 연구합니다.</span></span></h1></div>
       <a class="btn go s0" href="#research">View Research<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v13M3.500 9.500 9 15l5.500-5.500"/></svg></a>
       <p class="tag" data-of="A" style="--c:#7f9366" aria-hidden="true">소프트 웨어러블 로봇</p>
       <p class="tag" data-of="B" style="--c:#5f8fb3" aria-hidden="true">상지 외골격 로봇</p>
@@ -283,9 +304,9 @@ html:not(.js) :is(.sense,.graph){display:none}
       <p class="pin" data-of="A" data-at="pack" aria-hidden="true"><span>제어부와 배터리</span></p>
       <p class="pin" data-of="A" data-at="sma" aria-hidden="true"><span>SMA 인공 근섬유</span></p>
       <div class="say fade s2"><h2 lang="en">Ankle Assist</h2><p>인공 근섬유가 수축하면서<br><span class="nb">뒤꿈치를 당겨 발목을 보조합니다.</span></p></div>
-      <div class="say r fade s3"><h2>상지<br>외골격 로봇</h2></div>
-      <p class="pin" data-of="B" data-at="motor" aria-hidden="true"><span>어깨 구동 모듈</span></p>
-      <p class="pin" data-of="B" data-at="fmg" aria-hidden="true"><span>근육 힘 센서(FMG)</span></p>
+      <div class="say r fade s3"><h2>상지<br>외골격 로봇</h2><p>팔을 움직이려는 의도를 읽고<br><span class="nb">의도에 맞춰 팔을 돕습니다.</span></p></div>
+      <p class="pin c" data-of="B" data-at="motor" aria-hidden="true"><span>어깨 구동 모듈</span></p>
+      <p class="pin c" data-of="B" data-at="fmg" aria-hidden="true"><span>근육 힘 센서(FMG)</span></p>
     </div>
   </section>
 
@@ -313,6 +334,7 @@ html:not(.js) :is(.sense,.graph){display:none}
     <h2 class="head">Research</h2>
     <article class="w1 panel">
       <canvas class="shot" id="robot" aria-hidden="true"></canvas>
+      <span class="hint" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9h18M6 5 2 9l4 4M16 5l4 4-4 4"/></svg>끌어서 돌려 보기</span>
       <div class="txt"><h3>옷처럼 입는 <span class="nb">발목 보조 로봇의</span> <span class="nb">힘 제어</span></h3><p>형상기억합금(SMA) 인공 근섬유가 수축하면서 뒤꿈치를 당기며 보조합니다. 로드셀로 측정한 힘을 피드백받아 보행에 맞춘 목표 힘을 따라가게 하고, 보행 실험으로 실제 보조력을 측정했습니다.</p></div>
     </article>
     <article class="w2" id="control">
@@ -333,18 +355,23 @@ html:not(.js) :is(.sense,.graph){display:none}
       <div class="panel"><canvas class="shot" id="sma" aria-hidden="true"></canvas></div>
       <div class="txt"><h3>인공 근섬유의 <span class="nb">구성 및</span> <span class="nb">기계적 특성화 분석</span></h3><p>SMA 와이어의 출력을 설정 가능한 4개의 파라미터로 나누어 목표 보조력에 도달 가능한 구동 조건을 정했습니다.</p></div>
     </article>
-    <div class="pair">
-      <article>
-        <div class="panel exo"><canvas class="shot" id="exo" aria-hidden="true"></canvas></div>
-        <div class="txt"><h3>멀티모달 센서 융합 기반 상지 재활 로봇의 사용자 의도 대응형 모듈 중개연구</h3><p>팔을 움직이려는 의도를 센서로 읽고, 의도에 맞춰 팔을 돕는 상지 재활 로봇을 연구합니다.</p></div>
-      </article>
-      <article>
+    <article class="u1 panel">
+      <canvas class="shot" id="exo" aria-hidden="true"></canvas>
+      <span class="hint" aria-hidden="true"><svg viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9h18M6 5 2 9l4 4M16 5l4 4-4 4"/></svg>끌어서 돌려 보기</span>
+      <div class="txt"><h3><span class="nb">멀티모달 센서 융합 기반</span> <span class="nb">상지 재활 로봇의</span> <span class="nb">사용자 의도 대응형</span> <span class="nb">모듈 중개연구</span></h3><p>팔을 움직이려는 의도를 센서로 읽고, 의도에 맞춰 팔을 돕는 상지 재활 로봇을 연구합니다.</p></div>
+    </article>
+    <article class="w2 u2">
+      <div class="txt">
+        <h3>압력 센서(BFS)의 <span class="nb">신뢰성 평가와</span> <span class="nb">동작 의도 인식</span></h3>
+        <dl class="notes">
+          <div><dt>신뢰성 평가</dt><dd>실리콘 구조 네 가지를 비교하여 센서 신뢰성이 높은 구조를 선정하였습니다.</dd></div>
+          <div><dt>동작 의도 인식</dt><dd>압력 센서로 측정한 팔 근육의 압력과 관성 센서(IMU)의 신호를 함께 사용하여 팔을 들고 내리고 유지하려는 의도를 구분합니다.</dd></div>
+        </dl>
+      </div>
         <div class="panel fmg"><canvas class="shot" id="sensor" aria-hidden="true"></canvas>
           <div class="sense" aria-hidden="true"><div><p>근육 압력</p><div class="tr"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><g></g></svg></div></div><div><p>팔 각도</p><div class="tr"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><g></g></svg><i></i></div></div><div class="tr bd"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><g></g></svg></div><ol><li>유지</li><li>들기</li><li>내리기</li></ol></div>
         </div>
-        <div class="txt"><h3>압력 센서(BFS)의 신뢰성 평가와 <span class="nb">동작 의도 인식</span></h3><p>실리콘 구조 네 가지를 비교하여 센서 신뢰성이 높은 구조를 선정하였습니다. 또한 압력 센서로 측정한 팔 근육의 압력과 관성 센서(IMU)의 신호를 함께 사용하여 팔을 들고 내리고 유지하려는 의도를 구분합니다.</p></div>
-      </article>
-    </div>
+    </article>
   </section>
 
   <section class="sec" id="publications">
