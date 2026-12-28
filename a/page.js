@@ -1,6 +1,7 @@
 // 영상을 기다리지 않고 바로 도는 부분: 첫 화면의 글, 보조력 그래프, 센서 신호
 import { calm, clamp, part, phase } from '../3d/signal.js';
 import { profile, steps, traces } from '../3d/chart.js';
+await window.first; // 첫 화면이 보인 뒤에 시작한다(index.html). play.js도 이 파일을 기다린다
 
 export const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 // 처음 한 구간에서 나타났다가 뒤 구간에서 사라진다

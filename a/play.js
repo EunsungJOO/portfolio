@@ -104,14 +104,14 @@ function ask() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
 /* ---------- 이름표 ---------- */
 // 부품의 자리(그림 안에서 0~1). sma와 fmg는 0.2초마다의 자리다. 이름은 제자리에 있고 선만 부품을 따라간다
 const PIN = {
-  w: { footA: [0.6052, 0.8714], footB: [0.7878, 0.8539], pack: [0.6728, 0.2655], motor: [0.4033, 0.3967], motorName: [0.4391, 0.1143], fmgName: [0.5157, 0.2356],
+  w: { pack: [0.6728, 0.2655], motor: [0.4033, 0.3967], motorName: [0.4391, 0.1143], fmgName: [0.5157, 0.2356],
     sma: [[0.6921, 0.5418], [0.6921, 0.5418], [0.6921, 0.5418], [0.6918, 0.5421], [0.6882, 0.5446], [0.6835, 0.5471], [0.6793, 0.5484], [0.6763, 0.5488], [0.6748, 0.5489], [0.6747, 0.5489], [0.6747, 0.5489], [0.6747, 0.5489], [0.6752, 0.5489], [0.6767, 0.5488], [0.6791, 0.5484], [0.6822, 0.5476], [0.6857, 0.5461], [0.6893, 0.5439], [0.6918, 0.5421]],
     fmg: [[0.3927, 0.489], [0.3927, 0.489], [0.3927, 0.489], [0.3945, 0.4838], [0.3982, 0.4707], [0.4023, 0.451], [0.4055, 0.427], [0.407, 0.4028], [0.4071, 0.383], [0.4067, 0.3714], [0.4067, 0.3698], [0.4067, 0.3698], [0.4068, 0.3721], [0.4072, 0.3846], [0.4069, 0.4051], [0.4053, 0.4295], [0.402, 0.4532], [0.3978, 0.4724], [0.3942, 0.4847], ...Array(19).fill([0.3927, 0.489])] },
-  n: { footA: [0.3502, 0.7808], footB: [0.6981, 0.7716], pack: [0.4823, 0.2754], motor: [0.504, 0.1875], motorName: [0.5627, 0.0663], fmgName: [0.6749, 0.119],
+  n: { pack: [0.4823, 0.2754], motor: [0.504, 0.1875], motorName: [0.5627, 0.0663], fmgName: [0.6749, 0.119],
     fmg: [[0.4933, 0.2283], [0.4933, 0.2283], [0.4933, 0.2283], [0.496, 0.2261], [0.5016, 0.2206], [0.5078, 0.2122], [0.5125, 0.2019], [0.5147, 0.1915], [0.5149, 0.1829], [0.5142, 0.1779], [0.5141, 0.1772], [0.5141, 0.1772], [0.5143, 0.1782], [0.5149, 0.1837], [0.5146, 0.1925], [0.5121, 0.203], [0.5072, 0.2132], [0.501, 0.2213], [0.4955, 0.2265], ...Array(19).fill([0.4933, 0.2283])],
     sma: [[0.5284, 0.4666], [0.5284, 0.4666], [0.5284, 0.4666], [0.5277, 0.4668], [0.5195, 0.4686], [0.5088, 0.4703], [0.4993, 0.4712], [0.4923, 0.4715], [0.4888, 0.4716], [0.4885, 0.4716], [0.4885, 0.4716], [0.4885, 0.4716], [0.4897, 0.4716], [0.4932, 0.4715], [0.4987, 0.4712], [0.5057, 0.4706], [0.5138, 0.4696], [0.5219, 0.4681], [0.5277, 0.4668]] },
 };
-const pins = $$('.pin').map((e) => ({ e, k: e.dataset.at, r: e.dataset.of === 'A' ? [0.24, 0.3, 0.43, 0.48] : [0.8, 0.87, 2, 3], word: $('span', e), o: -1 })), tags = $$('.tag').map((e) => ({ e, k: 'foot' + e.dataset.of }));
+const pins = $$('.pin').map((e) => ({ e, k: e.dataset.at, r: e.dataset.of === 'A' ? [0.24, 0.3, 0.43, 0.48] : [0.8, 0.87, 2, 3], word: $('span', e), o: -1 })), tags = $$('.tag');
 const ease = (a, b, x) => soft(clamp((x - a) / (b - a))), busy = { motor: (t) => { const u = t / 7.6 % 1, k = ease(0.05, 0.25, u) * (1 - ease(0.3, 0.5, u)); return k > 0.02 && k < 0.985; }, fmg: (t) => { const u = t / 7.6 % 1; return ease(0.005, 0.09, u) * (1 - ease(0.27, 0.4, u)) > 0.4; } };
 function fade() { for (const p of pins) { const o = band(cur, p.r); if (o !== p.o) { p.o = o; p.e.style.opacity = o.toFixed(3); } } }
 function label(at, to, t) {
@@ -123,11 +123,10 @@ function label(at, to, t) {
 const spot = (L, t) => { const x = t * 5, i = Math.floor(x), k = x - i, a = L[i % L.length], b = L[(i + 1) % L.length]; return [mix(a[0], b[0], k), mix(a[1], b[1], k)]; };
 function pinned(k, t) {
   const P = PIN[kind()], c = STOPS[kind()][k], to = ([u, v]) => [(W - iw) * c.fx + u * iw, (H - ih) * c.fy + v * ih];
-  if (k === 0) for (const { e, k: f } of tags) { const [x, y] = to(P[f]); e.style.transform = `translate(${x.toFixed(1)}px,${Math.min(y + (when.tall.matches ? 14 : 18), H - 38).toFixed(1)}px) translateX(-50%)`; }
   if (k === 1) label({ pack: P.pack, sma: spot(P.sma, t) }, to, t); else if (k === 3) label({ motor: P.motor, motorName: P.motorName, fmg: spot(P.fmg, t), fmgName: P.fmgName }, to, t); else fade();
 }
 hall[1].each = (t) => { if (here === 1) pinned(1, t); }; hall[3].each = (t) => { if (here === 3) pinned(3, t); };
-const shade = () => { const o = 1 - clamp((view.p - 0.06) / 0.06); for (const { e } of tags) e.style.opacity = o; };
+const shade = () => { const o = 1 - clamp((view.p - 0.06) / 0.06); for (const e of tags) e.style.opacity = o; };
 
 /* ---------- 끌어서 돌려 보기 ---------- */
 // 옆으로 끈 만큼 로봇이 돌고, 놓으면 조금 더 돌다가 멈춘다. 잠시 뒤 처음 방향으로 돌아와 다시 움직인다
@@ -190,7 +189,10 @@ for (const q of ['slim', 'phone']) when[q].addEventListener('change', () => { fo
 const resume = () => { for (const f of Object.values(films)) if (f.on && f.video && f.video.paused) { f.on = false; f.play(); } };
 addEventListener('touchend', resume, { passive: true }); document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
 if (document.fonts) document.fonts.ready.then(refit); refit(); shade();
-// 첫 그림과 글꼴을 먼저 받고, 그다음에 나머지 자리의 그림과 영상을 받는다
+// 화소가 촘촘하거나 큰 화면에서는 첫 그림을 더 큰 것으로 바꾼다. 다 받아서 풀어 둔 뒤에 바꾸므로 깜빡이지 않는다
+const finer = () => { const e = when.tall.matches ? $('.s0f source') : $('.s0f img'), at = e.dataset.big; if (!at || thrift || iw * devicePixelRatio <= $('.s0f img').naturalWidth * 1.08) return; const b = new Image(); b.src = at; e.removeAttribute('data-big'); b.decode().then(() => { e[e.tagName === 'IMG' ? 'src' : 'srcset'] = b.src; }, () => {}); };
+addEventListener('resize', finer); finer();
+// 첫 화면이 다 보인 다음에 나머지 자리의 그림과 영상을 받는다
 const rest = () => { for (const e of $$('[data-srcset]')) { e.srcset = e.dataset.srcset; e.removeAttribute('data-srcset'); } for (const e of $$('[data-src]')) { e.src = e.dataset.src; e.removeAttribute('data-src'); } if (!still) { hall[0].prepare(); if (here === 0) { hall[0].on = false; hall[0].play(); } pack.load(`walkin-${kind()}.bin`); } };
 if (document.readyState === 'complete') rest(); else addEventListener('load', rest);
 export const parts = { films, hall, pack, turns }; // 확인할 때 쓴다
