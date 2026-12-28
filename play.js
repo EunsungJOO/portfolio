@@ -1,6 +1,7 @@
 // 미리 그려 둔 그림과 영상을 화면에 띄운다. 3D 계산은 하지 않는다
 // 첫 화면: 돌아가는 모형을 한 장씩 그려 둔 묶음(media/hero-*.bin)을 스크롤에 맞춰 넘긴다
 // 아래 화면: 색(위 절반)과 투명도(아래 절반)를 함께 담은 영상(media/*.mp4)을 투명한 바탕으로 보여 준다
+await window.first; // 첫 화면이 보인 뒤에 시작한다(index.html)
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, thrift = !!(navigator.connection && navigator.connection.saveData);
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), RAD = Math.PI / 180;
@@ -161,6 +162,9 @@ window.play = {
   frame(p, s, gone, close) { last = { p, s, gone }; if (p > 0.3) clips.front.prepare(); clips.front.show(close); if (!gone) ask(); },
   see(list) { for (const c of later) c.show(list.some((e) => e.contains(c.el))); }, // 지금 보이는 구역
 };
-// 글꼴과 첫 그림을 먼저 받고, 그다음에 묶음을 받는다
+// 화소가 촘촘한 큰 화면에서는 첫 그림을 더 큰 것으로 바꾼다. 다 받아서 풀어 둔 뒤에 바꾸므로 깜빡이지 않는다
+const finer = () => { if (small.matches || thrift) return; for (const e of $$('.bot img[data-big]')) if (e.offsetWidth * devicePixelRatio > e.naturalWidth * 1.08) { const b = new Image(); b.src = e.dataset.big; e.removeAttribute('data-big'); b.decode().then(() => { e.src = b.src; }, () => {}); } };
+addEventListener('resize', finer); finer();
+// 첫 화면이 다 보인 다음에 묶음을 받는다
 if (thrift) console.info('데이터 절약 모드라서 움직임을 받지 않습니다.'); else if (document.readyState === 'complete') load(); else addEventListener('load', load);
 dispatchEvent(new Event('scroll')); ask();
