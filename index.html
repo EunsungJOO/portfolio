@@ -363,7 +363,7 @@ h2{font:850 clamp(44px,8.2vw,140px)/.9 var(--en);font-stretch:120%;letter-spacin
   h1{font-size:24px}
   .btn{min-height:48px}
   .scan .say p,.front .say p{font-size:17px}
-  .tag,.notes{display:none}
+  .a .tag{display:none}
   .card h3{font-size:26px}
   .card p{max-width:none;margin-top:6px;font-size:14px;line-height:1.5}
   .c3 p br{display:none}
@@ -380,6 +380,9 @@ h2{font:850 clamp(44px,8.2vw,140px)/.9 var(--en);font-stretch:120%;letter-spacin
   .steps strong{font-size:16px}
   .steps span{font-size:14px;line-height:1.5}
 }
+/* 스캔 화면의 부품 이름과 로봇 이름은 자리가 없는 휴대폰 가로 화면에서만 숨긴다. 높이가 낮은 노트북 창에서는 그대로 보인다 */
+@media (max-height:559px) and (min-width:561px) and (max-width:960px){.tag,.notes{display:none}}
+@media (max-height:559px) and (min-width:961px){.tag{bottom:max(8px,calc(100% - var(--g) - 58px))}}
 html:not(.js) .hero,html:not(.js) .ctl{height:auto}
 html:not(.js) .scan,html:not(.js) .front,html:not(.js) .gait{display:none}
 @media print{

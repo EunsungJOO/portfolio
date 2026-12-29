@@ -26,11 +26,13 @@ async function receive(mine) {
   const feed = () => {
     if (!head) {
       if (!at) { if (size < 4) return; at = new DataView(take(4).buffer).getUint32(0, true); } if (size < at) return; head = JSON.parse(new TextDecoder().decode(take(at)));
-      box = head.box; ppm = head.ppm; room = kind === 'n' ? 24e6 : 46e6; total = 0; edge = { a: [1e9, 1e9, 0, 0], b: [1e9, 1e9, 0, 0] }; dirty = true;
-      for (const [id, x, y, w, h] of head.list) { const e = edge[id[0]]; total += w * h; e[0] = Math.min(e[0], x); e[1] = Math.min(e[1], y); e[2] = Math.max(e[2], x + w); e[3] = Math.max(e[3], y + h); }
-      measure();
+      if (!box) { // 다시 받을 때는 이미 재어 두었다
+        box = head.box; ppm = head.ppm; room = kind === 'n' ? 24e6 : 46e6; total = 0; edge = { a: [1e9, 1e9, 0, 0], b: [1e9, 1e9, 0, 0] }; dirty = true;
+        for (const [id, x, y, w, h] of head.list) { const e = edge[id[0]]; total += w * h; e[0] = Math.min(e[0], x); e[1] = Math.min(e[1], y); e[2] = Math.max(e[2], x + w); e[3] = Math.max(e[3], y + h); }
+        measure();
+      }
     }
-    while (k < head.list.length && size >= head.list[k][5]) { const [id, x, y, w, h, n] = head.list[k++]; frames.set(id, { i: +id.slice(2), x, y, w, h, blob: new Blob([take(n)], { type: 'image/webp' }), bmp: null, s: 0, busy: false }); }
+    while (k < head.list.length && size >= head.list[k][5]) { const [id, x, y, w, h, n] = head.list[k++], b = take(n); if (!frames.has(id)) frames.set(id, { i: +id.slice(2), x, y, w, h, blob: new Blob([b], { type: 'image/webp' }), bmp: null, s: 0, busy: false }); }
     pump();
   };
   if (!res.body) { const b = new Uint8Array(await res.arrayBuffer()); if (!mine()) return; parts.push(b); size = b.length; return feed(); }
@@ -105,7 +107,8 @@ function draw(now) {
     }
     if ((cut > 0 && !calm) || fading) busy = true;
   }
-  bots.classList.toggle('live', ok); label(M, g, z); if (busy) ask();
+  // 도는 그림을 받지 못했으면 부품 이름이 엉뚱한 자리를 가리키므로 숨긴다
+  bots.classList.toggle('live', ok); names.style.visibility = ok ? '' : 'hidden'; label(M, g, z); if (busy) ask();
 }
 // 스캔 빛: 모형 위로 붉은 띠가 천천히 올라가고, 스캔 선이 지나는 자리가 빛난다
 function sweep(q, now, M, g, end, on) {
@@ -113,7 +116,7 @@ function sweep(q, now, M, g, end, on) {
   if (on) { const l = q.createLinearGradient(0, end - 46, 0, end); l.addColorStop(0, 'rgba(255,60,44,0)'); l.addColorStop(1, 'rgba(255,60,44,.75)'); q.fillStyle = l; q.fillRect(-W, end - 46, W * 3, 46); }
 }
 // 스캔 화면의 부품 이름: 모형이 도는 대로 따라다닌다. 값은 부품의 자리(m)
-const NOTE = { motor: [0.3573, 1.4179, -0.0034], fmg: [0.2386, 1.2889, -0.0493], pack: [-0.0977, 1.0117, -0.178], sma: [-0.1809, 0.561, -0.1028] }, notes = $$('.note');
+const NOTE = { motor: [0.3573, 1.4179, -0.0034], fmg: [0.2386, 1.2889, -0.0493], pack: [-0.0977, 1.0117, -0.178], sma: [-0.1809, 0.561, -0.1028] }, notes = $$('.note'), names = $('.notes');
 function label(M, g, z) {
   if (small.matches || last.p < 0.3 || last.p > 0.7) return; const c = cur / STEPS;
   for (const e of notes) {
@@ -125,7 +128,9 @@ function ask() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
 if (!calm && matchMedia('(hover:hover)').matches) addEventListener('pointermove', (e) => { tx = e.clientX / innerWidth * 2 - 1; if (!last.gone) ask(); }, { passive: true });
 const resized = () => { dirty = true; ask(); }; addEventListener('resize', resized); if (window.ResizeObserver) new ResizeObserver(resized).observe(stage);
 // 창의 크기가 휴대폰과 PC 사이를 넘어가면 맞는 묶음을 다시 받는다
-let wave = 0; const load = () => { const n = ++wave; for (const f of frames.values()) if (f.bmp) f.bmp.close(); frames = new Map(); clear(); box = null; fit = 0; dirty = true; receive(() => n === wave).catch((e) => { if (n === wave) console.warn('첫 화면의 움직임을 받지 못했습니다.', e); }); };
+let wave = 0; const load = () => { const n = ++wave; for (const f of frames.values()) if (f.bmp) f.bmp.close(); frames = new Map(); clear(); box = null; fit = 0; dirty = true; get(n, 1); };
+// 받다가 끊기면 4초 뒤와 8초 뒤에 한 번씩 다시 받는다. 그동안 이미 받은 그림은 그대로 쓴다
+const get = (n, t) => receive(() => n === wave).catch((e) => { if (n !== wave) return; console.warn('첫 화면의 움직임을 받지 못했습니다.', e); if (t < 3) setTimeout(() => { if (n === wave) get(n, t + 1); }, 4000 * t); });
 small.addEventListener('change', load);
 
 /* ---------- 아래 화면의 영상 ---------- */
@@ -136,8 +141,8 @@ const tall = matchMedia('(max-width:900px) and (orientation:portrait)'); // inde
 class Clip {
   constructor(el) { this.el = el; this.id = el.dataset.clip; this.on = this.fed = this.still = this.dead = this.sized = false; this.video = this.canvas = this.g = null; this.turn = 0; this.lens = this.id === 'sensor' ? $('.lens canvas') : null; this.measure(); }
   measure() { this.len = +(tall.matches && this.el.dataset.slow || this.el.dataset.len); }
-  // 한 바퀴 중 어디인지(0~1). 영상을 기다리는 동안은 처음에 머물고, 재생할 수 없으면 시계로 대신한다
-  phase() { const v = this.video; if (this.fed && !this.still) return v.currentTime / this.len % 1; if (!this.still && !thrift) return 0; if (!this.t0) this.t0 = performance.now(); return (performance.now() - this.t0) / 1000 / this.len % 1; }
+  // 한 바퀴 중 어디인지(0~1). 영상을 기다리는 동안은 처음에 머문다. 재생할 수 없으면 걷는 카드는 절반 걸은 그림으로 바꾸고 그래프도 그 순간에 세운다
+  phase() { if (this.fed) return this.video.currentTime / this.len % 1; if (!this.still && !this.dead && !thrift) return 0; if (this.id === 'walk' && !this.half) { this.half = true; for (const e of $$('source', this.el)) e.remove(); $('img', this.el).src = media('walk-half.webp'); } return 0.5; }
   prepare() {
     if (this.video || calm || thrift) return; const v = this.video = document.createElement('video');
     v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'auto'; v.tabIndex = -1; v.setAttribute('aria-hidden', 'true'); v.disableRemotePlayback = true; v.className = 'src'; v.src = media(`${this.id}-${tall.matches ? 'n' : 'w'}.mp4`);
@@ -162,7 +167,7 @@ class Clip {
   warm(v) { if (this.video !== v || this.on || this.fed || this.dead) return; if (!this.g) { this.build(); setTimeout(() => this.warm(v), 80); return; } idle(() => { if (this.video === v && !this.on && !this.fed) this.paint(true); }); }
   cell() { return this.video.videoWidth > 1300 ? 560 : 380; } // 센서 영상의 오른쪽 위에 붙여 둔 단면 그림의 크기
   paint(trial) {
-    const v = this.video; if (!v || v.readyState < 2 || this.dead) return; if (!this.g) { this.build(); return; } const g = this.g, c = this.canvas;
+    const v = this.video; if (!v || v.readyState < 2 || this.dead || (this.still && !trial)) return; if (!this.g) { this.build(); return; } const g = this.g, c = this.canvas;
     if (!this.sized) { this.sized = true; const one = this.id === 'line', body = this.id === 'sensor' ? v.videoWidth - this.cell() : v.videoWidth; c.width = body; c.height = one ? v.videoHeight : v.videoHeight / 2; g.viewport(0, 0, c.width, c.height); g.uniform2f(this.spot[0], body / v.videoWidth, 1 / v.videoHeight); g.uniform1f(this.spot[1], one ? 1 : 0); c.style.visibility = 'hidden'; this.el.append(c); }
     g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, v); g.drawArrays(g.TRIANGLES, 0, 3); if (trial) return;
     if (this.lens) { const n = this.cell(), o = this.lens; if (o.width !== n) o.width = o.height = n; o.getContext('2d').drawImage(v, v.videoWidth - n, 0, n, n, 0, 0, n, n); o.parentNode.classList.add('live'); tether(v.currentTime % this.len); if (window.sense) window.sense((v.currentTime / this.len + 0.17) % 1); }
@@ -170,7 +175,7 @@ class Clip {
   }
   run() {
     const v = this.video, n = ++this.turn; if (!v) return; const p = v.play();
-    if (p) p.then(() => { this.still = false; }, (e) => { if (e.name === 'NotAllowedError') this.still = true; }); // 절전 상태의 휴대폰에서는 재생이 막힐 수 있다. 그때는 정지 그림이 남는다
+    if (p) p.then(() => { this.still = false; }, (e) => { if (e.name !== 'NotAllowedError') return; this.still = true; if (this.fed && !v.currentTime) { this.fed = false; this.canvas.style.visibility = 'hidden'; this.el.classList.remove('live'); } }); // 절전 상태의 휴대폰에서는 재생이 막힐 수 있다. 그때는 정지 그림이 남는다
     const next = () => { if (n !== this.turn) return; this.paint(); wait(); }, wait = v.requestVideoFrameCallback ? () => v.requestVideoFrameCallback(next) : () => requestAnimationFrame(next); wait();
   }
   show(on) { if (on === this.on) return; this.on = on; if (on) { this.prepare(); this.run(); } else { this.turn++; if (this.video) this.video.pause(); } }
