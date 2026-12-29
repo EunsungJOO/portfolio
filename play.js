@@ -13,13 +13,15 @@ const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeou
 const stage = $('.stage'), bots = $('.bots'), pics = { a: $('.bot.a'), b: $('.bot.b') }, deck = $('.deck');
 const view = Object.fromEntries(['a', 'b'].map((k) => { const c = $('.gl.' + k); return [k, { c, pen: c.getContext('2d') }]; }));
 const STEPS = 64, RANGE = [[0, 42], [10, STEPS]], ZOOM = 0.045; // RANGE: 밝은 그림과 스캔 그림이 있는 자리
-const small = matchMedia('(max-width:900px)'), HANDS = small.matches ? 2 : 3; // HANDS: 한 번에 푸는 그림의 수
+const small = matchMedia('(max-width:900px)'), palm = matchMedia('(hover:none) and (max-height:500px)'), HANDS = small.matches ? 2 : 3; // palm: 가로로 눕힌 휴대폰, HANDS: 한 번에 푸는 그림의 수
+const size = () => small.matches || palm.matches ? 'n' : 'w'; let kind = ''; // 받을 묶음. 큰 휴대폰은 눕혀도 작은 묶음을 그대로 쓴다
+let resting = false, asleep = false, nap = 0; // 첫 화면에서 멀리 내려가 있는지, 그림을 놓아 주었는지
 let frames = new Map(), box = null, ppm = 1, total = 0, edge = null, fit = 0, room = 0, jobs = 0; // fit: 그림을 줄여서 푸는 비율, room: 풀어 둘 수 있는 점의 수
 let last = { p: 0, s: 0, gone: false }, cur = 0, seen = -1, moved = 0, queued = false, then = 0, dirty = true, W = 0, H = 0, ratio = 1, seat = {}, mx = 0, tx = 0;
 
 // 묶음을 받는 대로 앞에서부터 쓴다. 성긴 순서로 들어 있어 조금만 받아도 전체 움직임이 보인다
 async function receive(mine) {
-  const kind = small.matches ? 'n' : 'w', res = await fetch(media(`hero-${kind}.bin`), { priority: 'low' }); if (!res.ok) throw new Error(res.status);
+  const res = await fetch(media(`hero-${kind}.bin`), { priority: 'low' }); if (!res.ok) throw new Error(res.status);
   let head = null, at = 0, k = 0, parts = [], size = 0;
   // 앞의 n바이트를 떼어 낸다
   const take = (n) => { const out = new Uint8Array(n); let o = 0; while (o < n) { const c = parts[0], m = Math.min(c.length, n - o); out.set(c.subarray(0, m), o); o += m; if (m === c.length) parts.shift(); else parts[0] = c.subarray(m); } size -= n; return out; };
@@ -42,11 +44,14 @@ const decode = (f, s) => createImageBitmap(f.blob, ...(s < 0.97 ? [{ resizeWidth
 // 네 칸에 한 장씩 먼저 풀어 전체 움직임을 갖춘 다음, 지금 자리에서 가까운 것부터 채운다
 function pump() {
   while (fit && jobs < HANDS) {
-    let best = null, low = 1e9; for (const f of frames.values()) { if (f.busy || !f.blob || (f.bmp && Math.abs(f.s / fit - 1) < 0.15)) continue; const v = Math.abs(f.i - cur) + (f.bmp ? 400 : f.i % 8 === 0 ? 0 : f.i % 4 === 0 ? 100 : 200); if (v < low) { low = v; best = f; } }
+    let best = null, low = 1e9; for (const f of frames.values()) { if (f.busy || !f.blob || (asleep && f.i % 8) || (f.bmp && Math.abs(f.s / fit - 1) < 0.15)) continue; const v = Math.abs(f.i - cur) + (f.bmp ? 400 : f.i % 8 === 0 ? 0 : f.i % 4 === 0 ? 100 : 200); if (v < low) { low = v; best = f; } }
     if (!best) return; const f = best, s = fit, all = frames; f.busy = true; jobs++;
     decode(f, s).then((b) => { if (all !== frames) { b.close(); return; } if (f.bmp) f.bmp.close(); f.bmp = b; f.s = s; if (!last.gone && last.p > 0 && Math.abs(f.i - cur) < 5) ask(); }, () => { f.blob = null; }).finally(() => { f.busy = false; jobs--; pump(); });
   }
 }
+// 첫 화면에서 멀리 내려가 10초가 지나면 여덟 칸에 한 장만 남기고 놓아 준다(휴대폰 약 96MB). 다시 가까워지면 채워 둔다
+function doze() { asleep = true; clear(); for (const f of frames.values()) if (f.bmp && f.i % 8) { f.bmp.close(); f.bmp = null; f.s = 0; } }
+function rest(v) { if (v === resting) return; resting = v; clearTimeout(nap); if (v) nap = setTimeout(doze, 10000); else if (asleep) { asleep = false; pump(); } }
 // x를 사이에 둔, 풀려 있는 두 장과 섞는 정도. 두 장이 떨어져 있으면 가운데 한 칸에서만 섞는다
 function pair(who, dark, x) {
   const [a, b] = RANGE[dark]; x = clamp(x, a, b); let lo = null, hi = null, f;
@@ -105,7 +110,7 @@ function draw(now) {
     }
     if ((cut > 0 && !calm) || fading) busy = true;
   }
-  bots.classList.toggle('live', ok); label(M, g, z); if (busy) ask();
+  bots.classList.toggle('live', ok); names.style.visibility = ok ? 'visible' : 'hidden'; if (ok) label(M, g, z); if (busy) ask(); // 도는 그림이 없으면 부품 이름이 엉뚱한 자리를 가리키므로 숨긴다
 }
 // 스캔 빛: 모형 위로 붉은 띠가 천천히 올라가고, 스캔 선이 지나는 자리가 빛난다
 function sweep(q, now, M, g, end, on) {
@@ -113,20 +118,21 @@ function sweep(q, now, M, g, end, on) {
   if (on) { const l = q.createLinearGradient(0, end - 46, 0, end); l.addColorStop(0, 'rgba(255,60,44,0)'); l.addColorStop(1, 'rgba(255,60,44,.75)'); q.fillStyle = l; q.fillRect(-W, end - 46, W * 3, 46); }
 }
 // 스캔 화면의 부품 이름: 모형이 도는 대로 따라다닌다. 값은 부품의 자리(m)
-const NOTE = { motor: [0.3573, 1.4179, -0.0034], fmg: [0.2386, 1.2889, -0.0493], pack: [-0.0977, 1.0117, -0.178], sma: [-0.1809, 0.561, -0.1028] }, notes = $$('.note');
+const NOTE = { motor: [0.3573, 1.4179, -0.0034], fmg: [0.2386, 1.2889, -0.0493], pack: [-0.0977, 1.0117, -0.178], sma: [-0.1809, 0.561, -0.1028] }, notes = $$('.note'), names = $('.notes');
 function label(M, g, z) {
   if (small.matches || last.p < 0.3 || last.p > 0.7) return; const c = cur / STEPS;
   for (const e of notes) {
     const b = e.dataset.of === 'b', [x, y, d] = NOTE[e.dataset.at], a = (b ? -56 - 104 * c : 122 + 72 * c) * RAD, X = x * Math.cos(a) + d * Math.sin(a), Z = d * Math.cos(a) - x * Math.sin(a), at = b ? -0.475 : 0.347, k = 8.785 / (8.785 - Z), [l, , w] = seat[b ? 'b' : 'a'];
-    const sx = l + w * 0.75 / 2.05 + ((at + 0.07 + X) * k - at - 0.07) * M, sy = g - (1.37 + (y - 1.37) * k) * M; e.style.transform = `translate(${((sx - W / 2) * z + W / 2).toFixed(1)}px,${((sy - g) * z + g).toFixed(1)}px)`;
+    const sx = l + w * 0.75 / 2.05 + ((at + 0.07 + X) * k - at - 0.07) * M, sy = g - (1.37 + (y - 1.37) * k) * M, px = (sx - W / 2) * z + W / 2; e.style.transform = `translate(${px.toFixed(1)}px,${((sy - g) * z + g).toFixed(1)}px)`;
+    e.style.setProperty('--w', Math.max(36, (b ? px - 0.2 * W : 0.77 * W - px) - 24).toFixed(1)); // 글은 제자리에 두고 선의 길이만 바꾼다
   }
 }
 function ask() { if (!queued) { queued = true; requestAnimationFrame(draw); } }
 if (!calm && matchMedia('(hover:hover)').matches) addEventListener('pointermove', (e) => { tx = e.clientX / innerWidth * 2 - 1; if (!last.gone) ask(); }, { passive: true });
-const resized = () => { dirty = true; ask(); }; addEventListener('resize', resized); if (window.ResizeObserver) new ResizeObserver(resized).observe(stage);
+const resized = () => { if (box && stage.clientWidth === W && stage.clientHeight === H && Math.min(devicePixelRatio || 1, 2) === ratio) return; dirty = true; ask(); }; addEventListener('resize', resized); // 휴대폰 주소창만 접혔을 때는 다시 만들지 않는다 if (window.ResizeObserver) new ResizeObserver(resized).observe(stage);
 // 창의 크기가 휴대폰과 PC 사이를 넘어가면 맞는 묶음을 다시 받는다
-let wave = 0; const load = () => { const n = ++wave; for (const f of frames.values()) if (f.bmp) f.bmp.close(); frames = new Map(); clear(); box = null; fit = 0; dirty = true; receive(() => n === wave).catch((e) => { if (n === wave) console.warn('첫 화면의 움직임을 받지 못했습니다.', e); }); };
-small.addEventListener('change', load);
+let wave = 0, again = 0; const load = () => { const n = ++wave; kind = size(); for (const f of frames.values()) if (f.bmp) f.bmp.close(); frames = new Map(); clear(); box = null; fit = 0; dirty = true; ask(); receive(() => n === wave).catch((e) => { if (n !== wave) return; console.warn('첫 화면의 움직임을 받지 못했습니다.', e); if (again++ < 2) setTimeout(() => { if (n === wave) load(); }, 4000 * again); }); }; // 못 받으면 두 번까지 다시 받는다
+for (const m of [small, palm]) m.addEventListener('change', () => { if (kind && size() !== kind) load(); });
 
 /* ---------- 아래 화면의 영상 ---------- */
 const VS = 'attribute vec2 p;varying vec2 u;void main(){u=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
@@ -136,8 +142,8 @@ const tall = matchMedia('(max-width:900px) and (orientation:portrait)'); // inde
 class Clip {
   constructor(el) { this.el = el; this.id = el.dataset.clip; this.on = this.fed = this.still = this.dead = this.sized = false; this.video = this.canvas = this.g = null; this.turn = 0; this.lens = this.id === 'sensor' ? $('.lens canvas') : null; this.measure(); }
   measure() { this.len = +(tall.matches && this.el.dataset.slow || this.el.dataset.len); }
-  // 한 바퀴 중 어디인지(0~1). 영상을 기다리는 동안은 처음에 머물고, 재생할 수 없으면 시계로 대신한다
-  phase() { const v = this.video; if (this.fed && !this.still) return v.currentTime / this.len % 1; if (!this.still && !thrift) return 0; if (!this.t0) this.t0 = performance.now(); return (performance.now() - this.t0) / 1000 / this.len % 1; }
+  // 한 바퀴 중 어디인지(0~1). 영상을 기다리는 동안은 처음에 머문다. 재생할 수 없으면 걷는 카드는 절반 걸은 그림으로 바꾸고 그래프도 그 순간에 세운다
+  phase() { if (this.fed) return this.video.currentTime / this.len % 1; if (!this.still && !this.dead && !thrift) return 0; if (this.id === 'walk' && !this.half) { this.half = true; for (const e of $$('source', this.el)) e.remove(); $('img', this.el).src = media('walk-half.webp'); } return 0.5; }
   prepare() {
     if (this.video || calm || thrift) return; const v = this.video = document.createElement('video');
     v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.preload = 'auto'; v.tabIndex = -1; v.setAttribute('aria-hidden', 'true'); v.disableRemotePlayback = true; v.className = 'src'; v.src = media(`${this.id}-${tall.matches ? 'n' : 'w'}.mp4`);
@@ -162,7 +168,7 @@ class Clip {
   warm(v) { if (this.video !== v || this.on || this.fed || this.dead) return; if (!this.g) { this.build(); setTimeout(() => this.warm(v), 80); return; } idle(() => { if (this.video === v && !this.on && !this.fed) this.paint(true); }); }
   cell() { return this.video.videoWidth > 1300 ? 560 : 380; } // 센서 영상의 오른쪽 위에 붙여 둔 단면 그림의 크기
   paint(trial) {
-    const v = this.video; if (!v || v.readyState < 2 || this.dead) return; if (!this.g) { this.build(); return; } const g = this.g, c = this.canvas;
+    const v = this.video; if (!v || v.readyState < 2 || this.dead || (this.still && !trial)) return; if (!this.g) { this.build(); return; } const g = this.g, c = this.canvas;
     if (!this.sized) { this.sized = true; const one = this.id === 'line', body = this.id === 'sensor' ? v.videoWidth - this.cell() : v.videoWidth; c.width = body; c.height = one ? v.videoHeight : v.videoHeight / 2; g.viewport(0, 0, c.width, c.height); g.uniform2f(this.spot[0], body / v.videoWidth, 1 / v.videoHeight); g.uniform1f(this.spot[1], one ? 1 : 0); c.style.visibility = 'hidden'; this.el.append(c); }
     g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, v); g.drawArrays(g.TRIANGLES, 0, 3); if (trial) return;
     if (this.lens) { const n = this.cell(), o = this.lens; if (o.width !== n) o.width = o.height = n; o.getContext('2d').drawImage(v, v.videoWidth - n, 0, n, n, 0, 0, n, n); o.parentNode.classList.add('live'); tether(v.currentTime % this.len); if (window.sense) window.sense((v.currentTime / this.len + 0.17) % 1); }
@@ -170,7 +176,7 @@ class Clip {
   }
   run() {
     const v = this.video, n = ++this.turn; if (!v) return; const p = v.play();
-    if (p) p.then(() => { this.still = false; }, (e) => { if (e.name === 'NotAllowedError') this.still = true; }); // 절전 상태의 휴대폰에서는 재생이 막힐 수 있다. 그때는 정지 그림이 남는다
+    if (p) p.then(() => { this.still = false; }, (e) => { if (e.name !== 'NotAllowedError') return; this.still = true; if (this.fed && !v.currentTime) { this.fed = false; this.canvas.style.visibility = 'hidden'; this.el.classList.remove('live'); } }); // 절전 상태의 휴대폰에서는 재생이 막힐 수 있다. 그때는 정지 그림이 남는다
     const next = () => { if (n !== this.turn) return; this.paint(); wait(); }, wait = v.requestVideoFrameCallback ? () => v.requestVideoFrameCallback(next) : () => requestAnimationFrame(next); wait();
   }
   show(on) { if (on === this.on) return; this.on = on; if (on) { this.prepare(); this.run(); } else { this.turn++; if (this.video) this.video.pause(); } }
@@ -195,7 +201,7 @@ addEventListener('touchend', resume, { passive: true }); document.addEventListen
 tall.addEventListener('change', () => { for (const c of all) c.reset(); });
 
 window.play = {
-  clips, phase: (id) => clips[id].phase(),
+  clips, rest, phase: (id) => clips[id].phase(),
   // 첫 화면. p: 스크롤한 정도, s: 내려온 스캔 화면의 높이, gone: 다 가려짐, close: 확대 장면이 보임
   frame(p, s, gone, close) { last = { p, s, gone }; if (p > 0.12) clips.front.prepare(); clips.front.show(close); if (!gone) ask(); },
   see(list) { for (const c of later) c.show(list.some((e) => e.contains(c.el))); }, // 지금 보이는 구역
